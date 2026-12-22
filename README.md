@@ -18,6 +18,76 @@ Powered by **Rust**, **vtracer**, and **Tauri v2**.
 - **One-Click Export:** Copy raw `<svg>` code or save directly as a `.svg` file.
 - **Lightweight Cross-Platform Binary:** Native `.dmg` (macOS) and `.msi`/`.exe` (Windows) installers built with Tauri v2.
 
+### Everything the app does
+
+**Image input**
+
+- Drag an image onto the window, choose one with the native file picker, or paste one from the clipboard with Cmd/Ctrl+V.
+- PNG, JPG, JPEG and WebP are accepted. Anything else is rejected with a clear message.
+- The original's pixel dimensions, file size and transparency are shown, and you can load a different image at any time. One image is open at a time.
+- Transparent backgrounds stay transparent. Pixels less than half opaque are dropped and the rest are traced as solid, so shapes have clean edges and no partial opacity.
+- Images larger than 4096 px on the longest side are traced at a reduced size, with a notice. The exported SVG always reports the original image's dimensions.
+
+**Presets**
+
+- **Canva Logo** (the default): at most five colours, non-overlapping cutout shapes and smooth curves.
+- **Monochrome / Flat Icon:** a single `#000000` fill.
+- **Geometric / Straight Edges:** straight polygon edges for angular logos.
+- **High Detail / Illustration:** more colours and finer detail for complex artwork.
+
+Choosing a preset moves every control to that preset's values, so you can see what changed and adjust from there.
+
+**Tuning controls**
+
+- Colour or black-and-white tracing.
+- Layering: non-overlapping cutout shapes or stacked layers.
+- Curve fitting: smooth curves, straight polygon edges or exact pixel outlines.
+- Max colours (off, or 2–16), filter speckle, colour precision, layer difference, simplify and path precision.
+- A 2x upscale toggle for low-resolution logos, unavailable for images over 2048 px on the longest side.
+- A collapsed **Advanced** section with corner threshold, segment length and splice threshold.
+- Every control has a plain-language tooltip.
+- The preview retraces shortly after you stop moving a slider. Tracing runs in the background, so the window stays responsive, and only the result for your latest settings is shown.
+- **Retrace** forces a fresh trace. **Reset** returns to the current preset's defaults and clears palette edits.
+
+**Palette inspector**
+
+- Lists every colour in the SVG with its hex code and path count.
+- Click a swatch to recolour every shape of that colour, delete a colour (for example a solid background box), or select two swatches and merge them.
+- Your edits are kept when you change a setting. After each retrace they are reapplied, and a note says how many were reapplied and how many no longer matched.
+- A **Canva-friendly: X/5 colours** badge is green at five colours or fewer and turns into an amber warning above five.
+- **Optimize for Canva** retraces the image with at most five colours.
+- A warning appears when the SVG is larger than 3 MB.
+
+**Comparison viewport**
+
+- Four views: split with a draggable divider, side-by-side, SVG only, and outline (path outlines only, for checking curve quality and stray shapes).
+- Zoom with the mouse wheel from 25% to 1600% and pan by dragging. Zoom and pan are shared by the original and the vector.
+- **Fit to screen** and **100%** buttons.
+- Canvas background: checkerboard, dark, light or a custom colour.
+
+**Export and stats**
+
+- SVG file size, path count, colour count and trace time are shown for every trace.
+- Save through the native save dialog with the original file's name suggested, or copy the SVG code to the clipboard.
+- View the raw SVG code with syntax highlighting.
+- The app remembers your last preset, view mode and canvas background. Images are not remembered.
+
+**What the exported SVG looks like**
+
+- Every shape is its own `<path>` with an inline six-digit hex `fill`, so each one can be recoloured individually in Canva, Figma, Illustrator and Inkscape.
+- The root element has `viewBox`, `width` and `height` set to the original image's size.
+- There are no groups, `<style>` blocks, classes, gradients, masks, clip paths, opacity attributes, transforms or embedded images.
+
+## Canva tips
+
+- Canva is reported to let you change only about five colours of an uploaded SVG. That figure comes from third-party guides, not from an official Canva page, and reports differ on what happens above five: some say the extra colours are locked, others that the upload is rejected. Treat five as a working limit and check with your own file.
+- Start with the **Canva Logo** preset, or click **Optimize for Canva** on any trace, to cap the result at five colours. Watch the **Canva-friendly** badge in the palette inspector.
+- Colours are reduced during the trace, before curves are fitted, so neighbouring areas that end up the same colour become a single shape.
+- If the trace kept two shades that should be one, merge them in the palette inspector.
+- Delete a solid background colour in the palette inspector if you want the logo on a transparent background.
+- Canva's help pages list a 3 MB limit for SVG uploads. If the app warns that the file is over 3 MB, raise **Simplify** or **Filter Speckle**, lower **Path Precision**, or reduce the number of colours.
+- In Canva, upload the `.svg` file, add it to a design, select it, and use the colour swatches in the toolbar above the canvas to change each colour.
+
 ## Installation
 
 Download the latest release for your OS from the [Releases](../../releases) page:
@@ -27,6 +97,31 @@ Download the latest release for your OS from the [Releases](../../releases) page
 > **First Launch Note (Unsigned Builds):**  
 > - **macOS:** Right-click `OpenTrace.app` → click **Open** → confirm in the dialog.  
 > - **Windows:** Click **More info** → **Run anyway** on the SmartScreen prompt.
+
+### First launch (unsigned builds)
+
+The installers are not notarised by Apple and not code signed for Windows, so each system shows a warning the first time. The steps below are needed once per install.
+
+**macOS**
+
+1. Open the `.dmg` and drag **OpenTrace** into **Applications**.
+2. Right-click (or Control-click) `OpenTrace.app` in Applications, choose **Open**, and confirm in the dialog.
+3. If there is no **Open** option in that dialog, open **System Settings → Privacy & Security**, scroll to the message about OpenTrace and click **Open Anyway**.
+
+On Apple Silicon Macs the warning is often *"OpenTrace is damaged and can't be opened. You should move it to the Trash."* with no way to open it. The app is not damaged: macOS marks every downloaded file as quarantined and refuses apps that are not notarised. Remove the quarantine mark in Terminal, then open the app normally:
+
+```sh
+xattr -cr /Applications/OpenTrace.app
+```
+
+**Windows**
+
+1. Run `OpenTrace_<version>_x64-setup.exe` (or the `.msi`).
+2. When Microsoft Defender SmartScreen shows *"Windows protected your PC"*, click **More info**, then **Run anyway**.
+
+The app needs the Microsoft Edge WebView2 runtime. It is part of Windows 11 and of up-to-date Windows 10; the installers download it if it is missing.
+
+OpenTrace itself never uses the network: there is no login, no upload, no telemetry and no auto-update. To update, download a newer installer from the Releases page.
 
 ## Development
 
@@ -46,6 +141,43 @@ npm run build                     # type-check and bundle the frontend
 cd src-tauri && cargo check && cargo test
 ```
 
+`cargo clippy --all-targets` (in `src-tauri/`) runs the Rust lints. To build an installer for your own machine, run `npm run tauri build`; the bundles are written to `src-tauri/target/release/bundle/`.
+
+### Project layout
+
+- `src/`: the React, TypeScript and Tailwind frontend. UI controls are shadcn/ui components in `src/components/ui/`, and the SVG helper functions (palette extraction, recolour, merge, delete, outline) are in `src/lib/`, tested with Vitest.
+- `src-tauri/src/`: the Rust backend. The vectorizer decodes and traces the image with `vtracer`, the cleaner enforces the output rules listed above, and the Tauri commands run tracing on a background thread.
+- `src-tauri/tests/`: Rust integration tests for the trace function and the cleaner.
+- `src-tauri/tauri.conf.json`: app name (`OpenTrace`), identifier (`com.opentrace.app`), version and bundle settings.
+
+### Releasing
+
+Pushing a tag that starts with `v` runs `.github/workflows/release.yml`, which builds the installers on GitHub's runners and publishes a GitHub release with them attached.
+
+1. Set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and commit. The workflow stops if the tag does not match the version in `tauri.conf.json`.
+2. Before the first release, upload three exports to Canva (a flat logo, a transparent logo and a five-colour logo) and confirm that each colour can be changed. Recheck the five-colour and 3 MB figures at the same time.
+3. Tag and push:
+
+   ```sh
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+
+The workflow creates a draft release, builds three targets (macOS Apple Silicon, macOS Intel and Windows) with `tauri-apps/tauri-action`, uploads a `.dmg` for each macOS architecture and the `-setup.exe` and `.msi` installers for Windows, and publishes the release once all three builds have succeeded. If a build fails the release stays a draft; re-run the failed job from the Actions tab.
+
+macOS builds are signed ad hoc (`bundle.macOS.signingIdentity` is `"-"` in `tauri.conf.json`) and are not notarised. Windows builds are not signed. To sign and notarise the macOS builds later, add these repository secrets; the workflow picks them up without any other change:
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_CERTIFICATE` | Base64 of the exported Developer ID `.p12` certificate |
+| `APPLE_CERTIFICATE_PASSWORD` | Password of the `.p12` file |
+| `APPLE_SIGNING_IDENTITY` | For example `Developer ID Application: Your Name (TEAMID)` |
+| `APPLE_ID` | Apple ID used for notarisation |
+| `APPLE_PASSWORD` | App-specific password for that Apple ID |
+| `APPLE_TEAM_ID` | Apple developer team ID |
+
+Linux builds are not produced.
+
 ### App icon
 
 The icon source is `src-tauri/app-icon.svg`. After editing it, regenerate the icon set in `src-tauri/icons/`:
@@ -55,3 +187,7 @@ npm run tauri icon src-tauri/app-icon.svg
 rm -rf src-tauri/icons/ios src-tauri/icons/android   # mobile icons are not used
 cp src-tauri/app-icon.svg public/favicon.svg          # the mark shown in the app header
 ```
+
+## License
+
+OpenTrace is released under the [MIT License](LICENSE).
