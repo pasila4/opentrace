@@ -6,17 +6,31 @@
  * of any colour that already had that value. So the recolour in progress is held apart as a
  * draft, always measured from the colour the swatch had when picking began, and joins the list
  * only when it is committed.
+ *
+ * The list belongs to one image. Each trace of that image is reported with `traced`: a retrace
+ * replays the list on the new SVG (see `replayEdits`), and the trace of another image empties it.
  */
 
 import { normalizeHex, type PaletteEdit } from '@/lib/palette'
+import { replayEdits } from '@/lib/replay'
 
 export type RecolorEdit = Extract<PaletteEdit, { kind: 'recolor' }>
+
+/** What became of the edit list at the last retrace. */
+export interface ReplayNote {
+  reapplied: number
+  dropped: number
+}
 
 export interface PaletteEditState {
   /** Finished edits, oldest first. */
   readonly edits: readonly PaletteEdit[]
   /** The recolour being picked right now, shown but not yet part of `edits`. */
   readonly draft: RecolorEdit | null
+  /** The trace the edits apply to: which image, and its SVG as traced. `null` before any trace. */
+  readonly basis: { readonly imageId: number; readonly svg: string } | null
+  /** The outcome of the last retrace that had edits to replay; `null` when there was none. */
+  readonly lastReplay: ReplayNote | null
 }
 
 export type PaletteEditAction =
@@ -28,8 +42,10 @@ export type PaletteEditAction =
   | { type: 'apply'; edit: PaletteEdit }
   /** Forget every edit. */
   | { type: 'clear' }
+  /** The backend returned `svg` for image `imageId`: a first trace of that image or a retrace. */
+  | { type: 'traced'; imageId: number; svg: string }
 
-export const NO_EDITS: PaletteEditState = { edits: [], draft: null }
+export const NO_EDITS: PaletteEditState = { edits: [], draft: null, basis: null, lastReplay: null }
 
 /** Every edit to show and export, oldest first: the finished ones, then the draft. */
 export function allEdits(state: PaletteEditState): readonly PaletteEdit[] {
@@ -43,13 +59,22 @@ export function reducePaletteEdits(state: PaletteEditState, action: PaletteEditA
       const to = normalizeHex(action.to)
       const samePick = state.draft !== null && state.draft.from === from
       const edits = samePick ? state.edits : allEdits(state)
-      return { edits, draft: from === to ? null : { kind: 'recolor', from, to } }
+      return { ...state, edits, draft: from === to ? null : { kind: 'recolor', from, to } }
     }
     case 'commit':
-      return state.draft === null ? state : { edits: allEdits(state), draft: null }
+      return state.draft === null ? state : { ...state, edits: allEdits(state), draft: null }
     case 'apply':
-      return { edits: [...allEdits(state), action.edit], draft: null }
+      return { ...state, edits: [...allEdits(state), action.edit], draft: null }
     case 'clear':
-      return NO_EDITS
+      return { ...NO_EDITS, basis: state.basis }
+    case 'traced': {
+      const basis = { imageId: action.imageId, svg: action.svg }
+      if (state.basis === null || state.basis.imageId !== action.imageId) return { ...NO_EDITS, basis }
+      if (state.basis.svg === action.svg) return state
+      const pending = allEdits(state)
+      if (pending.length === 0) return { ...NO_EDITS, basis }
+      const { edits, reapplied, dropped } = replayEdits(action.svg, pending)
+      return { edits, draft: null, basis, lastReplay: { reapplied, dropped } }
+    }
   }
 }

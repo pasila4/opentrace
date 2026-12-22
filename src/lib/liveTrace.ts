@@ -6,16 +6,18 @@ import { errorMessage, type TraceOptions, type TraceResult } from '@/lib/api'
 import { fileName } from '@/lib/files'
 import type { TraceSettings } from '@/lib/settings'
 
-/** The two backend commands a live trace needs. */
+/** The backend commands a live trace needs. `imageId` is this side's number for the image being loaded. */
 export interface TraceBackend {
-  loadImage(path: string): Promise<unknown>
+  loadImage(path: string, imageId: number): Promise<unknown>
+  /** Loads the image on the clipboard; rejects when the clipboard holds no image. */
+  pasteImage(imageId: number): Promise<unknown>
   traceImage(settings: TraceSettings, options?: TraceOptions): Promise<TraceResult>
 }
 
 export interface Traced {
   /** Counts the images opened so far; changes whenever a result is for a newly opened image. */
   imageId: number
-  /** File name of the traced image. */
+  /** File name of the traced image, or `PASTED_IMAGE_NAME` when it never had one. */
   name: string
   result: TraceResult
 }
@@ -28,6 +30,9 @@ export interface LiveTraceState {
   /** Why the latest open or trace failed, ready to show to the user. */
   error: string | null
 }
+
+/** What a pasted image is called; the suggested save name becomes `pasted-image.svg`. */
+export const PASTED_IMAGE_NAME = 'pasted-image'
 
 /** How long settings must stay unchanged before they are traced. */
 export const RETRACE_DELAY_MS = 250
@@ -60,15 +65,36 @@ export class LiveTrace {
 
   /** Loads the image at `path` and traces it straight away. */
   open(path: string, settings: TraceSettings): void {
+    void this.load(settings, fileName(path), (imageId) => this.backend.loadImage(path, imageId))
+  }
+
+  /**
+   * Loads the image on the clipboard and traces it straight away. Resolves to whether there was
+   * an image to load; when there was not, the open image stays as it was.
+   */
+  paste(settings: TraceSettings): Promise<boolean> {
+    return this.load(settings, PASTED_IMAGE_NAME, (imageId) => this.backend.pasteImage(imageId))
+  }
+
+  private load(
+    settings: TraceSettings,
+    name: string,
+    start: (imageId: number) => Promise<unknown>,
+  ): Promise<boolean> {
     const previous = this.image
     const imageId = ++this.opened
-    const loading = this.backend.loadImage(path).then(() => ({ imageId, name: fileName(path) }))
+    const loading = start(imageId).then(() => ({ imageId, name }))
     this.image = loading
-    // A file that cannot be opened leaves the backend holding the image it had before.
-    loading.catch(() => {
-      if (this.image === loading) this.image = previous
-    })
+    const loaded = loading.then(
+      () => true,
+      () => {
+        // An image that cannot be loaded leaves the backend holding the image it had before.
+        if (this.image === loading) this.image = previous
+        return false
+      },
+    )
     void this.run(settings, false)
+    return loaded
   }
 
   /** Traces `settings` once they have stayed unchanged for the debounce delay. */

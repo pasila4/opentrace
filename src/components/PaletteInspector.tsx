@@ -1,5 +1,5 @@
 import { Check, Merge, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Toggle } from '@/components/ui/toggle'
@@ -19,6 +19,8 @@ interface PaletteInspectorProps {
   onDelete: (color: string) => void
   /** Give every path of `from` the colour `into`. */
   onMerge: (from: string, into: string) => void
+  /** Notes about the palette as a whole, shown between the heading and the colour list. */
+  children?: ReactNode
 }
 
 /** Lists every colour of the vector and lets the user recolour, delete or merge them. */
@@ -29,6 +31,7 @@ export function PaletteInspector({
   onCommitRecolor,
   onDelete,
   onMerge,
+  children,
 }: PaletteInspectorProps) {
   const [selected, setSelected] = useState<string[]>([])
 
@@ -64,8 +67,10 @@ export function PaletteInspector({
         </span>
       </div>
 
+      {children}
+
       {rows.length === 0 ? (
-        <p className="p-3 text-xs text-muted-foreground">No colours left in the vector.</p>
+        <p className="min-h-0 flex-1 p-3 text-xs text-muted-foreground">No colours left in the vector.</p>
       ) : (
         <ul className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {rows.map((row) => (

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react'
 
-import { otherTheme, readThemeChoice, resolveTheme, writeThemeChoice, type Theme } from '@/lib/theme'
+import { loadPreferences } from '@/lib/preferences'
+import { otherTheme, resolveTheme, type Theme } from '@/lib/theme'
 
 const SYSTEM_DARK = '(prefers-color-scheme: dark)'
 
@@ -13,14 +14,25 @@ export function applyTheme(theme: Theme): void {
   document.documentElement.classList.toggle('dark', theme === 'dark')
 }
 
+/** The theme the user chose on an earlier launch, or `null` if they never chose. */
+function savedChoice(): Theme | null {
+  return loadPreferences(window.localStorage).theme
+}
+
 /** The theme to show right now: the remembered choice, or the system setting if there is none. */
 export function currentTheme(): Theme {
-  return resolveTheme(readThemeChoice(window.localStorage), systemPrefersDark())
+  return resolveTheme(savedChoice(), systemPrefersDark())
 }
 
 export interface ThemeState {
+  /** The theme on screen. */
   theme: Theme
-  /** Switches to the other theme and remembers it for later launches. */
+  /**
+   * The theme the user picked, or `null` while the app follows the system setting. This is the
+   * value to remember: the app passes it to `useRememberPreferences` with the other preferences.
+   */
+  choice: Theme | null
+  /** Switches to the other theme, which becomes the user's choice. */
   toggleTheme: () => void
 }
 
@@ -29,7 +41,7 @@ export interface ThemeState {
  * the app follows the system setting, including while it is running.
  */
 export function useThemeState(): ThemeState {
-  const [choice, setChoice] = useState<Theme | null>(() => readThemeChoice(window.localStorage))
+  const [choice, setChoice] = useState<Theme | null>(savedChoice)
   const [systemDark, setSystemDark] = useState(systemPrefersDark)
   const theme = resolveTheme(choice, systemDark)
 
@@ -44,13 +56,9 @@ export function useThemeState(): ThemeState {
     applyTheme(theme)
   }, [theme])
 
-  const toggleTheme = useCallback(() => {
-    const next = otherTheme(theme)
-    writeThemeChoice(window.localStorage, next)
-    setChoice(next)
-  }, [theme])
+  const toggleTheme = useCallback(() => setChoice(otherTheme(theme)), [theme])
 
-  return { theme, toggleTheme }
+  return { theme, choice, toggleTheme }
 }
 
 export const ThemeContext = createContext<ThemeState | null>(null)

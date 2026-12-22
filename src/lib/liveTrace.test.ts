@@ -21,6 +21,7 @@ function fakeBackend() {
       loads.push(path)
       if (failLoad !== null) throw failLoad
     },
+    pasteImage: async () => {},
     traceImage: (settings, options) =>
       new Promise<TraceResult>((resolve, reject) => {
         traces.push({ settings, fresh: options?.fresh === true, resolve, reject })

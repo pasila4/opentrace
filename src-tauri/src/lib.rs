@@ -18,6 +18,7 @@ pub fn run() {
         .manage(commands::AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::load_image,
+            commands::paste_image,
             commands::trace,
             commands::original_image,
             commands::save_file

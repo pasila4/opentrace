@@ -175,6 +175,8 @@ describe('contrast', () => {
     ['destructive-text', 'canvas'],
     ['destructive-text', 'card'],
     ['destructive-foreground', 'destructive'],
+    ['success-foreground', 'success'],
+    ['warning-foreground', 'warning'],
     // Tooltips are the inverse of the page.
     ['background', 'foreground'],
   ]
@@ -202,8 +204,33 @@ describe('contrast', () => {
     ['primary-foreground', 'primary'],
   ]
 
+  /** `tint` painted over `surface` at `alpha`, as the browser composites a translucent fill. */
+  function over(tint: string, surface: string, alpha: number): string {
+    const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16)
+    return `#${[1, 3, 5]
+      .map((at) => Math.round(channel(tint, at) * alpha + channel(surface, at) * (1 - alpha)))
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('')}`
+  }
+
+  /** The alpha of the tinted fill of the success and warning badges (`bg-success/[0.08]`, `bg-warning/[0.08]`). */
+  const BADGE_TINT = 0.08
+
+  it('the badge tint tested here is the one the badge uses', () => {
+    const badge = sources['/src/components/ui/badge.tsx']
+    expect(badge).toContain('bg-success/[0.08] text-success-text')
+    expect(badge).toContain('bg-warning/[0.08] text-warning-text')
+  })
+
   describe.each(['light', 'dark'] as const)('%s theme', (theme) => {
     const colors = THEMES[theme]
+
+    it.each(['success', 'warning'])('%s badge text on its own tint is at least 4.5:1', (status) => {
+      for (const surface of [colors.background, colors.card]) {
+        const fill = over(colors[status], surface, BADGE_TINT)
+        expect(contrast(colors[`${status}-text`], fill)).toBeGreaterThanOrEqual(4.5)
+      }
+    })
 
     it.each(TEXT_PAIRS)('%s text on %s is at least 4.5:1', (text, surface) => {
       expect(colors[text], `--${text} is not defined`).toBeDefined()

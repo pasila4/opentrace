@@ -38,8 +38,16 @@ export default {
         brand: 'hsl(var(--brand))',
         selected: { DEFAULT: 'hsl(var(--selected))', foreground: 'hsl(var(--selected-foreground))' },
         // Status
-        success: { DEFAULT: 'hsl(var(--success))', text: 'hsl(var(--success-text))' },
-        warning: { DEFAULT: 'hsl(var(--warning))', text: 'hsl(var(--warning-text))' },
+        success: {
+          DEFAULT: 'hsl(var(--success))',
+          text: 'hsl(var(--success-text))',
+          foreground: 'hsl(var(--success-foreground))',
+        },
+        warning: {
+          DEFAULT: 'hsl(var(--warning))',
+          text: 'hsl(var(--warning-text))',
+          foreground: 'hsl(var(--warning-foreground))',
+        },
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',
           text: 'hsl(var(--destructive-text))',

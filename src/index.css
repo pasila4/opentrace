@@ -53,11 +53,16 @@
     --selected: 213.8 100% 96.9%; /* #EFF6FF */
     --selected-foreground: 224.3 76.3% 48%; /* #1D4ED8 */
 
-    /* Status. The base colour is for marks and edges; `-text` is the shade that is readable as text. */
+    /*
+     * Status. The base colour is for marks, edges and fills; `-text` is the shade that is readable
+     * as text on the app's surfaces; `-foreground` is text placed on a fill of the base colour.
+     */
     --success: 142.1 76.2% 36.3%; /* #16A34A */
     --success-text: 142.4 71.8% 29.2%; /* #15803D */
+    --success-foreground: 222.2 47.4% 11.2%; /* #0F172A */
     --warning: 32.1 94.6% 43.7%; /* #D97706 */
     --warning-text: 26 90.5% 37.1%; /* #B45309 */
+    --warning-foreground: 222.2 47.4% 11.2%; /* #0F172A */
     --destructive: 0 72.2% 50.6%; /* #DC2626 */
     --destructive-text: 0 72.2% 50.6%; /* #DC2626 */
     --destructive-foreground: 0 0% 100%; /* #FFFFFF */
@@ -106,8 +111,10 @@
     /* Status */
     --success: 142.1 70.6% 45.3%; /* #22C55E */
     --success-text: 142.1 70.6% 45.3%; /* #22C55E */
+    --success-foreground: 222.2 47.4% 11.2%; /* #0F172A */
     --warning: 37.7 92.1% 50.2%; /* #F59E0B */
     --warning-text: 37.7 92.1% 50.2%; /* #F59E0B */
+    --warning-foreground: 222.2 47.4% 11.2%; /* #0F172A */
     --destructive: 0 84.2% 60.2%; /* #EF4444 */
     --destructive-text: 0 90.6% 70.8%; /* #F87171 */
     --destructive-foreground: 222.2 47.4% 11.2%; /* #0F172A */

@@ -26,7 +26,8 @@ export function DropZone({ hovering, busy, error, onChoose }: DropZoneProps) {
         <div className="space-y-1.5">
           <h2 className="text-lg font-medium">Drop a logo here</h2>
           <p className={cn('text-sm', hovering ? 'text-selected-foreground' : 'text-muted-foreground')}>
-            PNG, JPG or WebP. It is traced on this computer and never uploaded.
+            PNG, JPG or WebP, or paste an image from the clipboard. It is traced on this computer and never
+            uploaded.
           </p>
         </div>
         <Button onClick={onChoose} disabled={busy}>
