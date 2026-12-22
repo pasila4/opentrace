@@ -157,3 +157,14 @@
     height: 0;
   }
 }
+
+/* The app fills the window and scrolls inside its own panels, so the page itself never scrolls. */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+}
