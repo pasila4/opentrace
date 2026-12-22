@@ -1,24 +1,142 @@
+<div align="center">
+
+<img src="src-tauri/app-icon.svg" width="96" alt="OpenTrace icon">
+
 # OpenTrace
 
-Fast, open-source desktop application for **macOS** and **Windows** that converts raster logos (PNG, JPG, WebP) into clean, scalable **SVG** vectors — completely offline.
+**Turn a raster logo into a clean, editable SVG, entirely on your own computer.**
 
-Powered by **Rust**, **vtracer**, and **Tauri v2**.
+A free, open-source desktop app for macOS and Windows. Drop in a PNG, JPG or WebP,
+tune the trace with a live preview, and export an SVG whose colours you can change in
+Canva, Figma, Illustrator or Inkscape.
+
+Built with Rust, [vtracer](https://github.com/visioncortex/vtracer) and Tauri 2 · MIT licensed
+
+</div>
+
+![OpenTrace comparing an original logo with its traced vector in split view](docs/screenshots/split-view.png)
+
+## Contents
+
+- [Why OpenTrace](#why-opentrace)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Install](#install)
+- [Run from source](#run-from-source)
+- [How to use it](#how-to-use-it)
+- [Canva tips](#canva-tips)
+- [Everything the app does](#everything-the-app-does)
+- [Development](#development)
+- [License](#license)
+
+## Why OpenTrace
+
+- **Private and offline.** Images are traced on your machine. There is no login, upload, telemetry or auto-update, and the app never uses the network.
+- **Made for logos.** Presets and controls are aimed at flat, few-colour artwork, not photographs.
+- **Recolourable output.** Every shape is its own path with a plain hex fill, so design tools let you change each colour.
+- **See before you save.** The original and the vector are compared live, and the file size, path count and colour count update with every change.
+
+## Screenshots
+
+| Side by side, light theme | Outline view |
+| --- | --- |
+| ![The original and the vector side by side in the light theme](docs/screenshots/side-by-side-light.png) | ![Path outlines of the traced logo](docs/screenshots/outline-view.png) |
+
+The screenshots were taken from a debug build, which traces far more slowly than a release build, so the trace time shown in them is not typical.
 
 ## Features
 
-- **100% Offline & Private:** Images are processed locally on your machine using native Rust — no cloud uploads, no subscriptions, no rate limits.
-- **Logo-Focused Controls:**
-  - **Color Mode:** `Color` (multi-color logos) or `Binary` (monochrome/black icons)
-  - **Curve Mode:** `Spline` (smooth Bézier curves) or `Polygon` (sharp geometric edges)
-  - **Corner Threshold:** Preserve sharp angles on minimalist icons and wordmarks
-  - **Filter Speckle:** Strip stray pixels and compression artifacts
-  - **Color Precision & Layer Difference:** Collapse anti-aliased fringes into flat solid fills
-  - **Path Precision:** Keep exported `.svg` files lightweight and clean
-- **Side-by-Side Preview:** Compare original raster pixels against the live vector SVG with zoom controls before exporting.
-- **One-Click Export:** Copy raw `<svg>` code or save directly as a `.svg` file.
-- **Lightweight Cross-Platform Binary:** Native `.dmg` (macOS) and `.msi`/`.exe` (Windows) installers built with Tauri v2.
+| | |
+| --- | --- |
+| **Three ways to open an image** | Drag and drop, the file picker, or paste from the clipboard with Cmd/Ctrl+V. |
+| **Four presets** | Canva Logo, Monochrome / Flat Icon, Geometric / Straight Edges, and High Detail / Illustration. |
+| **Live tuning** | Colour mode, layering, curve fitting, max colours, speckle filter, precision and more, each with a plain-language tooltip. The preview retraces as you adjust. |
+| **Palette inspector** | Recolour, delete or merge colours, with a badge that shows whether the result fits Canva's five-colour limit. |
+| **Four comparison views** | Split with a draggable divider, side by side, SVG only, and outline. Zoom, pan, and check the logo on a checkerboard, dark, light or custom background. |
+| **Clean export** | Save an `.svg`, copy the code, or read it with syntax highlighting. No groups, styles, gradients or embedded images. |
+| **Light and dark themes** | Follows the system on first launch and remembers your choice, along with the last preset, view and background. |
+| **Transparency and large images** | Transparent backgrounds stay transparent. Images over 4096 px are traced at a reduced size and still export at their original dimensions. A 2x upscale helps low-resolution logos. |
 
-### Everything the app does
+## Install
+
+Installers are attached to each version on the [Releases](../../releases) page:
+
+- **macOS:** `OpenTrace_<version>_aarch64.dmg` (Apple Silicon) or `OpenTrace_<version>_x64.dmg` (Intel)
+- **Windows:** `OpenTrace_<version>_x64-setup.exe` or `.msi`
+
+If the Releases page is empty, no version has been published yet; [run from source](#run-from-source) instead.
+
+### First launch
+
+The installers are not notarised by Apple and not code signed for Windows, so each system shows a warning the first time. The steps below are needed once per install.
+
+**macOS**
+
+1. Open the `.dmg` and drag **OpenTrace** into **Applications**.
+2. Right-click (or Control-click) `OpenTrace.app` in Applications, choose **Open**, and confirm in the dialog.
+3. If there is no **Open** option in that dialog, open **System Settings → Privacy & Security**, scroll to the message about OpenTrace and click **Open Anyway**.
+
+On Apple Silicon Macs the warning is often *"OpenTrace is damaged and can't be opened. You should move it to the Trash."* with no way to open it. The app is not damaged: macOS marks every downloaded file as quarantined and refuses apps that are not notarised. Remove the quarantine mark in Terminal, then open the app normally:
+
+```sh
+xattr -cr /Applications/OpenTrace.app
+```
+
+**Windows**
+
+1. Run `OpenTrace_<version>_x64-setup.exe` (or the `.msi`).
+2. When Microsoft Defender SmartScreen shows *"Windows protected your PC"*, click **More info**, then **Run anyway**.
+
+The app needs the Microsoft Edge WebView2 runtime. It is part of Windows 11 and of up-to-date Windows 10; the installers download it if it is missing.
+
+OpenTrace itself never uses the network: there is no login, no upload, no telemetry and no auto-update. To update, download a newer installer from the Releases page.
+
+## Run from source
+
+You need:
+
+- [Rust](https://www.rust-lang.org/tools/install) (stable)
+- [Node.js](https://nodejs.org/) (LTS)
+- The Tauri 2 system dependencies: Xcode Command Line Tools on macOS; WebView2 and the C++ Build Tools on Windows
+
+Then:
+
+```sh
+git clone https://github.com/pasila4/opentrace.git
+cd opentrace
+npm install
+npm run tauri dev
+```
+
+The first run compiles the Rust backend, which takes a few minutes. After that the app window opens and reloads as you edit the code.
+
+To build an installer for your own machine:
+
+```sh
+npm run tauri build
+```
+
+The bundles are written to `src-tauri/target/release/bundle/`.
+
+## How to use it
+
+1. Open a logo: drop it on the window, click **Choose image**, or paste it.
+2. Pick a preset. **Canva Logo** is the default and suits most flat logos.
+3. Compare the original with the vector, and adjust the controls until the shapes look right. Turn on **2x upscale** for a small or blurry source.
+4. In the palette, recolour, merge or delete colours if needed.
+5. Click **Save SVG**, or **Copy SVG** to paste the code elsewhere.
+
+## Canva tips
+
+- Canva is reported to let you change only about five colours of an uploaded SVG. That figure comes from third-party guides, not from an official Canva page, and reports differ on what happens above five: some say the extra colours are locked, others that the upload is rejected. Treat five as a working limit and check with your own file.
+- Start with the **Canva Logo** preset, or click **Optimize for Canva** on any trace, to cap the result at five colours. Watch the **Canva-friendly** badge in the palette inspector.
+- Colours are reduced during the trace, before curves are fitted, so neighbouring areas that end up the same colour become a single shape.
+- If the trace kept two shades that should be one, merge them in the palette inspector.
+- Delete a solid background colour in the palette inspector if you want the logo on a transparent background.
+- Canva's help pages list a 3 MB limit for SVG uploads. If the app warns that the file is over 3 MB, raise **Simplify** or **Filter Speckle**, lower **Path Precision**, or reduce the number of colours.
+- In Canva, upload the `.svg` file, add it to a design, select it, and use the colour swatches in the toolbar above the canvas to change each colour.
+
+## Everything the app does
 
 **Image input**
 
@@ -60,9 +178,9 @@ Choosing a preset moves every control to that preset's values, so you can see wh
 
 **Comparison viewport**
 
-- Four views: split with a draggable divider, side-by-side, SVG only, and outline (path outlines only, drawn as a thin blue line, for checking curve quality and stray shapes). The outline is only a view; the saved SVG is not changed.
+- Four views: split with a draggable divider, side-by-side, SVG only, and outline (path outlines only, drawn as a thin blue line that stays visible on whichever canvas background is chosen, for checking curve quality and stray shapes). The outline is only a view; the saved SVG is not changed.
 - Zoom with the mouse wheel from 25% to 1600% and pan by dragging. Zoom and pan are shared by the original and the vector.
-- **Fit to screen** and **100%** buttons.
+- **Fit** always shows the whole image, even when a very large one needs a zoom below 25%. **100%** shows it at actual size.
 - Canvas background: checkerboard, dark, light or a custom colour. The choice is separate from the app theme, so a logo can be checked on dark and on white in either theme.
 
 **Export and stats**
@@ -83,70 +201,15 @@ Choosing a preset moves every control to that preset's values, so you can see wh
 - The root element has `viewBox`, `width` and `height` set to the original image's size.
 - There are no groups, `<style>` blocks, classes, gradients, masks, clip paths, opacity attributes, transforms or embedded images.
 
-## Canva tips
-
-- Canva is reported to let you change only about five colours of an uploaded SVG. That figure comes from third-party guides, not from an official Canva page, and reports differ on what happens above five: some say the extra colours are locked, others that the upload is rejected. Treat five as a working limit and check with your own file.
-- Start with the **Canva Logo** preset, or click **Optimize for Canva** on any trace, to cap the result at five colours. Watch the **Canva-friendly** badge in the palette inspector.
-- Colours are reduced during the trace, before curves are fitted, so neighbouring areas that end up the same colour become a single shape.
-- If the trace kept two shades that should be one, merge them in the palette inspector.
-- Delete a solid background colour in the palette inspector if you want the logo on a transparent background.
-- Canva's help pages list a 3 MB limit for SVG uploads. If the app warns that the file is over 3 MB, raise **Simplify** or **Filter Speckle**, lower **Path Precision**, or reduce the number of colours.
-- In Canva, upload the `.svg` file, add it to a design, select it, and use the colour swatches in the toolbar above the canvas to change each colour.
-
-## Installation
-
-Download the latest release for your OS from the [Releases](../../releases) page:
-- **macOS:** `OpenTrace_<version>_aarch64.dmg` (Apple Silicon) or `x64.dmg` (Intel)
-- **Windows:** `OpenTrace_<version>_x64-setup.exe` or `.msi`
-
-> **First Launch Note (Unsigned Builds):**  
-> - **macOS:** Right-click `OpenTrace.app` → click **Open** → confirm in the dialog.  
-> - **Windows:** Click **More info** → **Run anyway** on the SmartScreen prompt.
-
-### First launch (unsigned builds)
-
-The installers are not notarised by Apple and not code signed for Windows, so each system shows a warning the first time. The steps below are needed once per install.
-
-**macOS**
-
-1. Open the `.dmg` and drag **OpenTrace** into **Applications**.
-2. Right-click (or Control-click) `OpenTrace.app` in Applications, choose **Open**, and confirm in the dialog.
-3. If there is no **Open** option in that dialog, open **System Settings → Privacy & Security**, scroll to the message about OpenTrace and click **Open Anyway**.
-
-On Apple Silicon Macs the warning is often *"OpenTrace is damaged and can't be opened. You should move it to the Trash."* with no way to open it. The app is not damaged: macOS marks every downloaded file as quarantined and refuses apps that are not notarised. Remove the quarantine mark in Terminal, then open the app normally:
-
-```sh
-xattr -cr /Applications/OpenTrace.app
-```
-
-**Windows**
-
-1. Run `OpenTrace_<version>_x64-setup.exe` (or the `.msi`).
-2. When Microsoft Defender SmartScreen shows *"Windows protected your PC"*, click **More info**, then **Run anyway**.
-
-The app needs the Microsoft Edge WebView2 runtime. It is part of Windows 11 and of up-to-date Windows 10; the installers download it if it is missing.
-
-OpenTrace itself never uses the network: there is no login, no upload, no telemetry and no auto-update. To update, download a newer installer from the Releases page.
-
 ## Development
 
-### Prerequisites
-- [Rust](https://www.rust-lang.org/tools/install) (stable)
-- [Node.js](https://nodejs.org/) (LTS)
-- Tauri v2 OS dependencies (Xcode Command Line Tools on macOS; WebView2 + C++ Build Tools on Windows)
-
-### Run and verify
-
 ```sh
-npm install
-npm run tauri dev                 # launch the app with hot reload
-
-npm test                          # frontend unit tests (Vitest)
+npm test                          # frontend unit and component tests (Vitest)
 npm run build                     # type-check and bundle the frontend
 cd src-tauri && cargo check && cargo test
 ```
 
-`cargo clippy --all-targets` (in `src-tauri/`) runs the Rust lints. To build an installer for your own machine, run `npm run tauri build`; the bundles are written to `src-tauri/target/release/bundle/`.
+`cargo clippy --all-targets` (in `src-tauri/`) runs the Rust lints.
 
 ### Project layout
 
