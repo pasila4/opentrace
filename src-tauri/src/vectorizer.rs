@@ -11,11 +11,13 @@ use serde::Serialize;
 use vtracer::compose::Compositing;
 use vtracer::optimize::{CleanupPass, OptimizerPass, QuantizePass};
 use vtracer::svg::SvgWriter;
-use vtracer::{CancelToken, ColorImage, SegmentKey, Segmentation};
+use image::RgbaImage;
+use vtracer::{CancelToken, SegmentKey, Segmentation};
 
 use crate::cleaner::{self, SvgStats};
 use crate::error::TraceError;
-use crate::settings::TraceSettings;
+use crate::raster::{self, Prepared};
+use crate::settings::{ColorMode, TraceSettings};
 
 /// File extensions the app accepts, lower case.
 pub const SUPPORTED_EXTENSIONS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
@@ -28,6 +30,8 @@ pub struct ImageMeta {
     pub height: u32,
     /// Size of the encoded file in bytes.
     pub file_size: u64,
+    /// True when any pixel of the original is not fully opaque.
+    pub has_transparency: bool,
 }
 
 /// What a trace returns to the frontend.
@@ -52,25 +56,31 @@ pub struct TraceStats {
 
 /// A decoded image kept between traces.
 pub struct LoadedImage {
-    pixels: ColorImage,
+    /// The image after the alpha cut.
+    base: RgbaImage,
     meta: ImageMeta,
-    segmentation: Option<(SegmentKey, Segmentation)>,
+    segmentation: Option<CachedSegmentation>,
+}
+
+/// A segmentation and what it was made from.
+struct CachedSegmentation {
+    key: SegmentKey,
+    prepared: Prepared,
+    segmentation: Segmentation,
 }
 
 impl LoadedImage {
     /// Decodes PNG, JPEG or WebP bytes.
     pub fn decode(bytes: &[u8]) -> Result<Self, TraceError> {
-        let rgba = image::load_from_memory(bytes)
+        let mut base = image::load_from_memory(bytes)
             .map_err(|error| TraceError::Undecodable(error.to_string()))?
             .to_rgba8();
-        let (width, height) = rgba.dimensions();
+        let (width, height) = base.dimensions();
+        let has_transparency = raster::has_transparency(&base);
+        raster::cut_alpha(&mut base);
         Ok(Self {
-            pixels: ColorImage {
-                pixels: rgba.into_raw(),
-                width: width as usize,
-                height: height as usize,
-            },
-            meta: ImageMeta { width, height, file_size: bytes.len() as u64 },
+            base,
+            meta: ImageMeta { width, height, file_size: bytes.len() as u64, has_transparency },
             segmentation: None,
         })
     }
@@ -105,6 +115,9 @@ impl LoadedImage {
         cancel: &CancelToken,
     ) -> Result<TraceOutput, TraceError> {
         let started = Instant::now();
+        if self.base.pixels().all(|pixel| pixel[3] == 0) {
+            return Err(TraceError::FullyTransparent);
+        }
         let config = settings.to_config();
         let mut pipeline = config.build()?;
         if config.max_colors.is_some()
@@ -117,12 +130,15 @@ impl LoadedImage {
         }
 
         let key = config.segment_key();
-        if self.segmentation.as_ref().is_none_or(|(cached, _)| *cached != key) {
-            let segmentation = pipeline.segment_with_progress(&self.pixels, cancel, &mut |_| {})?;
-            self.segmentation = Some((key, segmentation));
+        if self.segmentation.as_ref().is_none_or(|cached| cached.key != key) {
+            let black_and_white = settings.color_mode == ColorMode::Bw;
+            let (pixels, prepared) = raster::trace_pixels(&self.base, black_and_white);
+            let segmentation = pipeline.segment_with_progress(&pixels, cancel, &mut |_| {})?;
+            self.segmentation = Some(CachedSegmentation { key, prepared, segmentation });
         }
-        let (_, segmentation) = self.segmentation.as_ref().expect("segmentation was just cached");
-        let mut doc = pipeline.finish_with_progress(segmentation, cancel, &mut |_| {})?;
+        let cached = self.segmentation.as_ref().expect("segmentation was just cached");
+        let mut doc = pipeline.finish_with_progress(&cached.segmentation, cancel, &mut |_| {})?;
+        raster::map_to_original(&mut doc, cached.prepared, self.meta.width, self.meta.height);
 
         let precision = settings.precision();
         QuantizePass::new(precision).run(&mut doc);
