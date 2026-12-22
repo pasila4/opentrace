@@ -10,6 +10,8 @@ pub enum TraceError {
     Unreadable(String),
     /// The bytes are not a decodable PNG, JPEG or WebP image.
     Undecodable(String),
+    /// Paste was asked for while the clipboard held text, files or nothing at all.
+    NoClipboardImage,
     /// A trace was requested before any image was loaded.
     NoImage,
     /// The trace was superseded by a newer request.
@@ -29,6 +31,10 @@ impl fmt::Display for TraceError {
             Self::Undecodable(detail) => write!(
                 f,
                 "The image could not be decoded. It may be damaged or not really a PNG, JPG or WebP file ({detail})."
+            ),
+            Self::NoClipboardImage => write!(
+                f,
+                "There is no image on the clipboard. Copy an image or take a screenshot, then paste again."
             ),
             Self::NoImage => write!(f, "No image is loaded. Open an image first."),
             Self::Cancelled => write!(f, "The trace was cancelled."),

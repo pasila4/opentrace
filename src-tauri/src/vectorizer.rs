@@ -77,6 +77,25 @@ impl LoadedImage {
         })
     }
 
+    /// Takes over `width` x `height` RGBA pixels that never were a file, such as an image pasted
+    /// from the clipboard. The reported file size is what the image would take as a PNG.
+    pub fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Result<Self, TraceError> {
+        let expected = u64::from(width) * u64::from(height) * 4;
+        if expected == 0 || rgba.len() as u64 != expected {
+            return Err(TraceError::Undecodable(format!(
+                "{} bytes of pixel data for a {width} x {height} image",
+                rgba.len()
+            )));
+        }
+        let mut loaded = Self {
+            pixels: ColorImage { pixels: rgba, width: width as usize, height: height as usize },
+            meta: ImageMeta { width, height, file_size: 0 },
+            segmentation: None,
+        };
+        loaded.meta.file_size = loaded.original_png()?.len() as u64;
+        Ok(loaded)
+    }
+
     /// Reads and decodes an image file, rejecting unsupported extensions before touching the disk.
     pub fn open(path: &Path) -> Result<Self, TraceError> {
         let extension = path

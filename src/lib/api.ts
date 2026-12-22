@@ -27,9 +27,20 @@ export interface TraceResult {
   image: ImageMeta
 }
 
-/** Decodes the image at `path` and keeps it in backend state. Rejects with a message to show the user. */
-export function loadImage(path: string): Promise<ImageMeta> {
-  return invoke<ImageMeta>('load_image', { path })
+/**
+ * Decodes the image at `path` and keeps it in backend state under the caller's number `imageId`.
+ * Rejects with a message to show the user.
+ */
+export function loadImage(path: string, imageId: number): Promise<ImageMeta> {
+  return invoke<ImageMeta>('load_image', { path, imageId })
+}
+
+/**
+ * Takes the image on the system clipboard as the loaded image, under the caller's number
+ * `imageId`. Rejects with a message to show the user when the clipboard holds no image.
+ */
+export function pasteImage(imageId: number): Promise<ImageMeta> {
+  return invoke<ImageMeta>('paste_image', { imageId })
 }
 
 export interface TraceOptions {
@@ -43,12 +54,13 @@ export function traceImage(settings: TraceSettings, options: TraceOptions = {}):
 }
 
 /**
- * The loaded image as the tracer sees it, as a PNG. It comes straight from backend state, so it
- * works the same for an image that never had a file path.
+ * Image `imageId` as the tracer sees it, as a PNG. It comes straight from backend state, so it
+ * works the same for an image that never had a file path. Resolves to `null` when the backend
+ * has moved on to a newer image.
  */
-export async function originalImage(): Promise<Blob> {
-  const bytes = await invoke<ArrayBuffer>('original_image')
-  return new Blob([bytes], { type: 'image/png' })
+export async function originalImage(imageId: number): Promise<Blob | null> {
+  const bytes = await invoke<ArrayBuffer>('original_image', { imageId })
+  return bytes.byteLength === 0 ? null : new Blob([bytes], { type: 'image/png' })
 }
 
 /** Opens the native file picker. Resolves to `null` when the user cancels. */
