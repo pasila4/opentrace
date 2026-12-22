@@ -43,15 +43,23 @@ pub async fn load_image(path: PathBuf, app: AppHandle) -> Result<ImageMeta, Stri
     .map_err(|error| error.to_string())?
 }
 
-/// Traces the loaded image with `settings`, cancelling any trace still running.
+/// Traces the loaded image with `settings`, cancelling any trace still running. `fresh` discards
+/// the cached segmentation first, so the whole trace is redone from the pixels.
 #[tauri::command]
-pub async fn trace(settings: TraceSettings, app: AppHandle) -> Result<TraceOutput, String> {
+pub async fn trace(
+    settings: TraceSettings,
+    fresh: Option<bool>,
+    app: AppHandle,
+) -> Result<TraceOutput, String> {
     let cancel = CancelToken::new();
     app.state::<AppState>().supersede(Some(cancel.clone()));
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let mut image = state.image.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let loaded = image.as_mut().ok_or_else(|| crate::error::TraceError::NoImage.to_string())?;
+        if fresh == Some(true) {
+            loaded.forget_segmentation();
+        }
         loaded.trace(&settings, &cancel).map_err(|error| error.to_string())
     })
     .await

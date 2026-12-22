@@ -3,6 +3,7 @@
 pub mod cleaner;
 pub mod commands;
 pub mod error;
+pub mod presets;
 pub mod settings;
 pub mod vectorizer;
 
