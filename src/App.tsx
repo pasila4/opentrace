@@ -15,18 +15,23 @@ import { useFileDrop } from '@/hooks/useFileDrop'
 import { useLiveTrace } from '@/hooks/useLiveTrace'
 import { useOriginalImage } from '@/hooks/useOriginalImage'
 import { usePaletteEdits } from '@/hooks/usePaletteEdits'
+import { usePasteImage } from '@/hooks/usePasteImage'
+import { useRememberPreferences, useSavedPreferences } from '@/hooks/usePreferences'
 import { useTraceSettings } from '@/hooks/useTraceSettings'
 import { errorMessage, pickImage } from '@/lib/api'
-import { DEFAULT_VIEW_PREFS, type ViewPrefs } from '@/lib/viewPrefs'
+import type { ViewPrefs } from '@/lib/viewPrefs'
 
 export default function App() {
-  const tuning = useTraceSettings()
-  const { traced, busy, error, open: openPath, retrace } = useLiveTrace(tuning.settings)
+  // The preset, view mode and canvas background of the last launch. Images are never remembered.
+  const saved = useSavedPreferences()
+  const tuning = useTraceSettings(saved.presetId)
+  const { traced, busy, error, open: openPath, paste, retrace } = useLiveTrace(tuning.settings)
   // Names the image on screen. It changes only when a newly opened image is traced, never on a retrace.
   const imageId = traced?.imageId ?? null
   const originalUrl = useOriginalImage(imageId)
   // View mode and canvas background: the viewport state that outlives an image.
-  const [viewPrefs, setViewPrefs] = useState<ViewPrefs>(DEFAULT_VIEW_PREFS)
+  const [viewPrefs, setViewPrefs] = useState<ViewPrefs>(saved.view)
+  useRememberPreferences({ presetId: tuning.presetId, view: viewPrefs })
   // `traced.result.svg` is the trace as the backend returned it; `palette.editedSvg` is that SVG
   // with the user's palette edits applied, and is what the preview shows.
   const palette = usePaletteEdits(traced?.result.svg ?? null)
@@ -51,6 +56,8 @@ export default function App() {
   }, [openPath])
 
   const hovering = useFileDrop(openPath)
+  // Cmd/Ctrl+V loads the clipboard image; a clipboard without one is reported like any failed open.
+  usePasteImage(paste)
 
   return (
     <TooltipProvider delayDuration={300}>
