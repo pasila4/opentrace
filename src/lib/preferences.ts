@@ -8,7 +8,7 @@
  */
 import { DEFAULT_PRESET_ID, isPresetId, type PresetId } from '@/lib/presets'
 import { isTheme, type Theme } from '@/lib/theme'
-import { DEFAULT_VIEW_PREFS, type BackgroundKind, type ViewMode, type ViewPrefs } from '@/lib/viewPrefs'
+import { DEFAULT_VIEW_PREFS, isBackgroundKind, isViewMode, type ViewPrefs } from '@/lib/viewPrefs'
 
 export interface Preferences {
   presetId: PresetId
@@ -23,16 +23,8 @@ export type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>
 /** The single storage entry everything is kept under. */
 export const PREFERENCES_KEY = 'opentrace.preferences'
 
-// Records rather than arrays, so adding a mode or background without listing it here fails to compile.
-const VIEW_MODES: Record<ViewMode, true> = { split: true, 'side-by-side': true, svg: true, outline: true }
-const BACKGROUND_KINDS: Record<BackgroundKind, true> = { checkerboard: true, dark: true, light: true, custom: true }
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isOneOf<T extends string>(known: Record<T, true>, value: unknown): value is T {
-  return typeof value === 'string' && Object.hasOwn(known, value)
 }
 
 function readView(saved: unknown): ViewPrefs {
@@ -40,9 +32,9 @@ function readView(saved: unknown): ViewPrefs {
   const background = isRecord(view.background) ? view.background : {}
   const { customColor } = background
   return {
-    mode: isOneOf(VIEW_MODES, view.mode) ? view.mode : DEFAULT_VIEW_PREFS.mode,
+    mode: isViewMode(view.mode) ? view.mode : DEFAULT_VIEW_PREFS.mode,
     background: {
-      kind: isOneOf(BACKGROUND_KINDS, background.kind) ? background.kind : DEFAULT_VIEW_PREFS.background.kind,
+      kind: isBackgroundKind(background.kind) ? background.kind : DEFAULT_VIEW_PREFS.background.kind,
       customColor:
         typeof customColor === 'string' && /^#[0-9a-f]{6}$/i.test(customColor)
           ? customColor
@@ -67,8 +59,6 @@ function read(saved: Record<string, unknown>): Preferences {
   const entries = KEYS.map((key) => [key, READERS[key](saved[key])])
   return Object.fromEntries(entries) as Preferences
 }
-
-export const DEFAULT_PREFERENCES: Preferences = read({})
 
 /** The preferences saved by the last launch; anything missing or invalid takes its default. */
 export function loadPreferences(storage: PreferenceStorage): Preferences {

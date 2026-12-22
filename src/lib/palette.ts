@@ -5,6 +5,8 @@
  * Edits are plain data, so a list of them can be stored and applied again to another SVG.
  */
 
+import { mapPaths, normalizeHex, pathFills, withFill } from '@/lib/svg'
+
 /** One colour of an SVG and how many paths are filled with it. */
 export interface PaletteColor {
   /** `#RRGGBB`, uppercase. */
@@ -24,28 +26,13 @@ export type PaletteEdit =
   | { kind: 'merge'; from: string; into: string }
   | { kind: 'delete'; color: string }
 
-/** A `<path>` element together with the line break that follows it. */
-const PATH_ELEMENT = /<path\b[^>]*>(?:\r?\n)?/g
-const FILL_ATTRIBUTE = /(\sfill=")(#[0-9a-fA-F]{6})(")/
-
-/** Writes a hex colour the way the backend does: `#RRGGBB` in uppercase. */
-export function normalizeHex(hex: string): string {
-  return hex.trim().toUpperCase()
-}
-
-function fillOf(pathElement: string): string | null {
-  const match = FILL_ATTRIBUTE.exec(pathElement)
-  return match === null ? null : normalizeHex(match[2])
-}
-
 /**
  * Every unique fill colour in `svg` with its path count, most used first. Colours used by the
  * same number of paths stay in document order.
  */
 export function extractPalette(svg: string): PaletteColor[] {
   const counts = new Map<string, number>()
-  for (const [element] of svg.matchAll(PATH_ELEMENT)) {
-    const fill = fillOf(element)
+  for (const fill of pathFills(svg)) {
     if (fill !== null) counts.set(fill, (counts.get(fill) ?? 0) + 1)
   }
   return [...counts]
@@ -56,10 +43,7 @@ export function extractPalette(svg: string): PaletteColor[] {
 /** Fills every path of colour `from` with `to`. */
 function refill(svg: string, from: string, to: string): string {
   const source = normalizeHex(from)
-  const target = normalizeHex(to)
-  return svg.replace(PATH_ELEMENT, (element) =>
-    fillOf(element) === source ? element.replace(FILL_ATTRIBUTE, `$1${target}$3`) : element,
-  )
+  return mapPaths(svg, ({ element, fill }) => (fill === source ? withFill(element, to) : element))
 }
 
 /** Applies one edit to the SVG text and returns the new text. `svg` itself is not changed. */
@@ -71,7 +55,7 @@ export function applyEdit(svg: string, edit: PaletteEdit): string {
       return refill(svg, edit.from, edit.into)
     case 'delete': {
       const removed = normalizeHex(edit.color)
-      return svg.replace(PATH_ELEMENT, (element) => (fillOf(element) === removed ? '' : element))
+      return mapPaths(svg, ({ element, fill }) => (fill === removed ? '' : element))
     }
   }
 }

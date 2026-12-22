@@ -4,10 +4,13 @@
  * outside this app's control, so the wording says what to expect and promises nothing.
  */
 
+import { formatBytes, MEGABYTE } from '@/lib/bytes'
+
 /** The most colours an SVG may have and still be fully recolourable in Canva. */
 export const CANVA_MAX_COLORS = 5
-/** The largest SVG file Canva accepts, in bytes (3 MB). */
-export const CANVA_MAX_BYTES = 3 * 1024 * 1024
+/** The largest SVG file Canva accepts, in megabytes. */
+const CANVA_MAX_MEGABYTES = 3
+const CANVA_MAX_BYTES = CANVA_MAX_MEGABYTES * MEGABYTE
 
 export interface CanvaCheck {
   /** The SVG has five colours or fewer. */
@@ -16,7 +19,7 @@ export interface CanvaCheck {
   label: string
   /** One sentence on what the colour count means in Canva. */
   detail: string
-  /** A warning about the file size, or `null` when the SVG is 3 MB or smaller. */
+  /** A warning about the file size, or `null` when the SVG is no larger than Canva accepts. */
   sizeWarning: string | null
 }
 
@@ -33,7 +36,7 @@ export function canvaCheck({ colors, bytes }: { colors: number; bytes: number })
       : `Canva may lock the colours of an SVG with more than ${CANVA_MAX_COLORS}.`,
     sizeWarning:
       bytes > CANVA_MAX_BYTES
-        ? `This SVG is ${(bytes / (1024 * 1024)).toFixed(1)} MB. Canva may refuse uploads over 3 MB.`
+        ? `This SVG is ${formatBytes(bytes)}. Canva may refuse uploads over ${CANVA_MAX_MEGABYTES} MB.`
         : null,
   }
 }

@@ -8,6 +8,24 @@ export type ViewMode = 'split' | 'side-by-side' | 'svg' | 'outline'
 
 export type BackgroundKind = 'checkerboard' | 'dark' | 'light' | 'custom'
 
+// Records rather than arrays, so adding a mode or background without listing it here fails to compile.
+const VIEW_MODES: Record<ViewMode, true> = { split: true, 'side-by-side': true, svg: true, outline: true }
+const BACKGROUND_KINDS: Record<BackgroundKind, true> = { checkerboard: true, dark: true, light: true, custom: true }
+
+function isOneOf<T extends string>(known: Record<T, true>, value: unknown): value is T {
+  return typeof value === 'string' && Object.hasOwn(known, value)
+}
+
+/** Whether `value`, from a control or from storage, names a view mode. */
+export function isViewMode(value: unknown): value is ViewMode {
+  return isOneOf(VIEW_MODES, value)
+}
+
+/** Whether `value`, from a control or from storage, names a canvas background. */
+export function isBackgroundKind(value: unknown): value is BackgroundKind {
+  return isOneOf(BACKGROUND_KINDS, value)
+}
+
 export interface CanvasBackground {
   kind: BackgroundKind
   /** `#rrggbb`. Kept while another background is shown, so switching back restores it. */

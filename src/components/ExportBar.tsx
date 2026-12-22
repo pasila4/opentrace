@@ -1,14 +1,15 @@
 import { Copy, Download } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 
 import { SvgCodeDialog } from '@/components/SvgCodeDialog'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { errorMessage } from '@/lib/api'
+import { formatBytes } from '@/lib/bytes'
 import { copySvg, saveSvg } from '@/lib/export'
 import { fileName } from '@/lib/files'
-import { formatKb, svgStats } from '@/lib/stats'
+import type { SvgStats } from '@/lib/stats'
 
 function Readout({ label, value }: { label: string; value: string }) {
   return (
@@ -22,18 +23,16 @@ function Readout({ label, value }: { label: string; value: string }) {
 interface ExportBarProps {
   /** Name of the source image; the save dialog suggests it with an `.svg` extension. */
   name: string
-  /**
-   * The current SVG text, palette edits included. The stats, Save, Copy and the code view all
-   * work from this text and nothing else.
-   */
+  /** The current SVG text, palette edits included: what Save, Copy and the code view work from. */
   svg: string
+  /** Size, paths and colours of `svg`. */
+  stats: SvgStats
   /** How long the last trace took, in milliseconds. */
   traceMs: number
 }
 
 /** Live output stats on the left; save, copy and view-code actions on the right. */
-export function ExportBar({ name, svg, traceMs }: ExportBarProps) {
-  const stats = useMemo(() => svgStats(svg), [svg])
+export function ExportBar({ name, svg, stats, traceMs }: ExportBarProps) {
   const [saving, setSaving] = useState(false)
 
   const save = useCallback(async () => {
@@ -63,14 +62,14 @@ export function ExportBar({ name, svg, traceMs }: ExportBarProps) {
       className="flex h-12 shrink-0 items-center gap-4 border-t bg-background px-4 text-xs"
     >
       <dl aria-label="Output stats" className="flex min-w-0 items-center gap-5 overflow-hidden whitespace-nowrap">
-        <Readout label="Size" value={formatKb(stats.bytes)} />
+        <Readout label="Size" value={formatBytes(stats.bytes)} />
         <Readout label="Paths" value={String(stats.paths)} />
         <Readout label="Colours" value={String(stats.colors)} />
         <Readout label="Trace" value={`${Math.round(traceMs)} ms`} />
       </dl>
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <SvgCodeDialog svg={svg} onCopy={() => void copy()} />
+        <SvgCodeDialog svg={svg} stats={stats} onCopy={() => void copy()} />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="outline" size="sm" onClick={() => void copy()}>

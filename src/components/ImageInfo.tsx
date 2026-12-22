@@ -1,7 +1,8 @@
 import { Badge } from '@/components/ui/badge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { ImageMeta } from '@/lib/api'
-import { downscaleNotice, formatDimensions, formatFileSize, transparencyLabel } from '@/lib/imageInfo'
+import { formatBytes } from '@/lib/bytes'
+import { downscaleNotice, formatDimensions, transparencyLabel } from '@/lib/imageInfo'
 
 interface ImageInfoProps {
   image: ImageMeta
@@ -19,7 +20,7 @@ export function ImageInfo({ image, downscaled }: ImageInfoProps) {
       </div>
       <div>
         <dt className="sr-only">File size</dt>
-        <dd>{formatFileSize(image.fileSize)}</dd>
+        <dd>{formatBytes(image.fileSize)}</dd>
       </div>
       <div>
         <dt className="sr-only">Transparency</dt>

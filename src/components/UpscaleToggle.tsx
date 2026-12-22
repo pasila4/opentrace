@@ -2,6 +2,7 @@ import { useId } from 'react'
 
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { upscaleUnavailableNotice } from '@/lib/imageInfo'
 
 interface UpscaleToggleProps {
   checked: boolean
@@ -35,7 +36,7 @@ export function UpscaleToggle({ checked, available, onCheckedChange }: UpscaleTo
       <TooltipContent side="left" className="max-w-64 leading-relaxed">
         {available
           ? 'Enlarges the image to twice its size before tracing, which gives small or low-resolution logos smoother curves. The SVG keeps the original size.'
-          : 'Not available: this image is over 2048 px on its longest side, which is already large enough to trace well.'}
+          : upscaleUnavailableNotice()}
       </TooltipContent>
     </Tooltip>
   )

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  DEFAULT_PREFERENCES,
   loadPreferences,
   PREFERENCES_KEY,
   savePreferences,
@@ -22,6 +21,13 @@ function fakeStorage(initial: Record<string, string> = {}) {
 }
 
 const stored = (value: unknown) => fakeStorage({ [PREFERENCES_KEY]: JSON.stringify(value) }).storage
+
+/** What a first launch starts with. */
+const DEFAULTS: Preferences = {
+  presetId: 'canva-logo',
+  view: { mode: 'split', background: { kind: 'checkerboard', customColor: '#808080' } },
+  theme: null,
+}
 
 const CHOSEN: Preferences = {
   presetId: 'geometric',
@@ -71,11 +77,11 @@ describe('preferences', () => {
   it('fall back to the defaults when the saved text is not JSON', () => {
     const { storage } = fakeStorage({ [PREFERENCES_KEY]: '{"presetId": "geo' })
 
-    expect(loadPreferences(storage)).toEqual(DEFAULT_PREFERENCES)
+    expect(loadPreferences(storage)).toEqual(DEFAULTS)
   })
 
   it.each([null, 7, 'geometric', []])('fall back to the defaults when the saved value is %j', (value) => {
-    expect(loadPreferences(stored(value))).toEqual(DEFAULT_PREFERENCES)
+    expect(loadPreferences(stored(value))).toEqual(DEFAULTS)
   })
 
   it('replace only the values that are no longer valid', () => {
@@ -103,12 +109,12 @@ describe('preferences', () => {
   })
 
   it('keep a theme saved by a launch that saved nothing else', () => {
-    expect(loadPreferences(stored({ theme: 'light' }))).toEqual({ ...DEFAULT_PREFERENCES, theme: 'light' })
+    expect(loadPreferences(stored({ theme: 'light' }))).toEqual({ ...DEFAULTS, theme: 'light' })
   })
 
   it('keep a valid preset when the view was never saved', () => {
     expect(loadPreferences(stored({ presetId: 'high-detail' }))).toEqual({
-      ...DEFAULT_PREFERENCES,
+      ...DEFAULTS,
       presetId: 'high-detail',
     })
   })
@@ -121,7 +127,7 @@ describe('preferences', () => {
       setItem: () => {},
     }
 
-    expect(loadPreferences(storage)).toEqual(DEFAULT_PREFERENCES)
+    expect(loadPreferences(storage)).toEqual(DEFAULTS)
   })
 
   it('carry on when storage cannot be written', () => {

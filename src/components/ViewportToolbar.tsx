@@ -7,6 +7,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import {
   backgroundStyle,
+  isBackgroundKind,
+  isViewMode,
   withBackgroundKind,
   withCustomColor,
   withMode,
@@ -65,10 +67,6 @@ const BACKGROUNDS: { value: BackgroundKind; label: string; icon: ReactNode }[] =
   { value: 'custom', label: 'Custom colour background', icon: <Pipette aria-hidden /> },
 ]
 
-function isOneOf<T extends string>(options: { value: T }[], value: string): value is T {
-  return options.some((option) => option.value === value)
-}
-
 /** View mode, canvas background and zoom controls above the viewport. */
 export function ViewportToolbar({ prefs, onPrefsChange, zoom, onFit, onActualSize }: ViewportToolbarProps) {
   const { background } = prefs
@@ -81,7 +79,7 @@ export function ViewportToolbar({ prefs, onPrefsChange, zoom, onFit, onActualSiz
         value={prefs.mode}
         onValueChange={(value) => {
           // Radix reports an empty value when the active item is clicked again: keep the mode.
-          if (isOneOf(MODES, value)) onPrefsChange(withMode(prefs, value))
+          if (isViewMode(value)) onPrefsChange(withMode(prefs, value))
         }}
       >
         {MODES.map((mode) => (
@@ -104,7 +102,7 @@ export function ViewportToolbar({ prefs, onPrefsChange, zoom, onFit, onActualSiz
         aria-label="Canvas background"
         value={background.kind}
         onValueChange={(value) => {
-          if (isOneOf(BACKGROUNDS, value)) onPrefsChange(withBackgroundKind(prefs, value))
+          if (isBackgroundKind(value)) onPrefsChange(withBackgroundKind(prefs, value))
         }}
       >
         {BACKGROUNDS.map((option) => (

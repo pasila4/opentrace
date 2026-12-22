@@ -7,7 +7,8 @@
  * tolerance. An edit whose colour has no such match is dropped.
  */
 
-import { applyEdit, extractPalette, normalizeHex, type PaletteEdit } from '@/lib/palette'
+import { applyEdit, extractPalette, type PaletteEdit } from '@/lib/palette'
+import { normalizeHex } from '@/lib/svg'
 
 /**
  * How far a colour may have moved between two traces and still be taken for the same colour:

@@ -1,5 +1,5 @@
 import { FolderOpen } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { CanvaStatus } from '@/components/CanvaStatus'
@@ -26,6 +26,8 @@ import { useTraceSettings } from '@/hooks/useTraceSettings'
 import { errorMessage, pickImage } from '@/lib/api'
 import { CANVA_MAX_COLORS } from '@/lib/canva'
 import { downscaleNotice } from '@/lib/imageInfo'
+import type { TraceSettings } from '@/lib/settings'
+import { svgStats } from '@/lib/stats'
 import type { ViewPrefs } from '@/lib/viewPrefs'
 
 export default function App() {
@@ -46,6 +48,13 @@ export default function App() {
   // image: they are replayed on each retrace and forgotten when another image is traced.
   const palette = usePaletteEdits(traced?.result.svg ?? null, imageId)
   const { clearEdits } = palette
+  // The current SVG, palette edits included, and its stats, worked out once for everything that
+  // shows, checks or exports it. `null` while no image is traced.
+  const tracedSvg = traced?.result.svg ?? null
+  const output = useMemo(() => {
+    const svg = palette.editedSvg ?? tracedSvg
+    return svg === null ? null : { svg, stats: svgStats(svg) }
+  }, [palette.editedSvg, tracedSvg])
 
   // Reset starts over: the preset's settings and no palette edits.
   const reset = useCallback(() => {
@@ -68,13 +77,18 @@ export default function App() {
     if (traced.result.downscaled) toast.info(downscaleNotice(traced.result.image))
   }, [traced])
 
-  // A newly opened image starts with the 2x upscale off, whatever the previous image used.
-  const openPath = useCallback(
-    (path: string) => {
-      setSetting('upscale', false)
-      open(path, { upscale: false })
+  // A newly loaded image starts with the 2x upscale off, whatever the previous image used: it is
+  // loaded and traced once, without the upscale, and the switch follows when the image is there.
+  // An image that could not be loaded is reported by `error` and leaves the settings alone.
+  const withoutUpscale = useCallback(
+    async (load: (overrides: Partial<TraceSettings>) => Promise<boolean>) => {
+      if (await load({ upscale: false })) setSetting('upscale', false)
     },
-    [open, setSetting],
+    [setSetting],
+  )
+  const openPath = useCallback(
+    (path: string) => void withoutUpscale((overrides) => open(path, overrides)),
+    [open, withoutUpscale],
   )
 
   const chooseImage = useCallback(async () => {
@@ -87,12 +101,8 @@ export default function App() {
   }, [openPath])
 
   const hovering = useFileDrop(openPath)
-  // Cmd/Ctrl+V loads the clipboard image; a clipboard without one is reported like any failed open
-  // and leaves the open image and its settings alone.
-  const pasteImage = useCallback(async () => {
-    if (await paste({ upscale: false })) setSetting('upscale', false)
-  }, [paste, setSetting])
-  usePasteImage(() => void pasteImage())
+  // Cmd/Ctrl+V loads the clipboard image; a clipboard without one is reported like any failed open.
+  usePasteImage(() => void withoutUpscale(paste))
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -119,14 +129,14 @@ export default function App() {
 
         <div className="flex min-h-0 flex-1">
           <main className="min-h-0 min-w-0 flex-1">
-            {traced === null ? (
+            {traced === null || output === null ? (
               <DropZone hovering={hovering} busy={busy} error={error} onChoose={() => void chooseImage()} />
             ) : (
               <div className="flex h-full">
                 <div className="min-w-0 flex-1">
                   <Viewport
                     key={traced.imageId}
-                    svg={palette.editedSvg ?? traced.result.svg}
+                    svg={output.svg}
                     originalUrl={originalUrl}
                     imageSize={traced.result.image}
                     name={traced.name}
@@ -144,7 +154,7 @@ export default function App() {
                   onDelete={(color) => palette.applyEdit({ kind: 'delete', color })}
                   onMerge={(from, into) => palette.applyEdit({ kind: 'merge', from, into })}
                 >
-                  <CanvaStatus svg={palette.editedSvg ?? traced.result.svg} onOptimize={optimizeForCanva} />
+                  <CanvaStatus stats={output.stats} onOptimize={optimizeForCanva} />
                   <ReplayNote note={palette.lastReplay} />
                 </PaletteInspector>
               </div>
@@ -169,11 +179,11 @@ export default function App() {
           </ControlPanel>
         </div>
 
-        {traced !== null && (
-          // `svg` is the current SVG text, palette edits included: stats, save, copy and the code view all follow it.
+        {traced !== null && output !== null && (
           <ExportBar
             name={traced.name}
-            svg={palette.editedSvg ?? traced.result.svg}
+            svg={output.svg}
+            stats={output.stats}
             traceMs={traced.result.stats.traceMs}
           />
         )}

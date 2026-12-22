@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatKb, svgStats } from '@/lib/stats'
+import { svgStats } from '@/lib/stats'
 
 const THREE_PATHS = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96" width="128" height="96">
 <path d="M0,0H128V96H0Z" fill="#FFFFFF"/>
@@ -55,18 +55,5 @@ describe('svgStats', () => {
 
   it('reports zero paths and colours for an SVG with nothing in it', () => {
     expect(svgStats('<svg xmlns="http://www.w3.org/2000/svg"/>')).toMatchObject({ paths: 0, colors: 0 })
-  })
-})
-
-describe('formatKb', () => {
-  it('shows bytes as kilobytes with one decimal', () => {
-    expect(formatKb(1024)).toBe('1.0 KB')
-    expect(formatKb(1536)).toBe('1.5 KB')
-    expect(formatKb(250_880)).toBe('245.0 KB')
-  })
-
-  it('shows two decimals below one kilobyte so a tiny file never reads as zero', () => {
-    expect(formatKb(512)).toBe('0.50 KB')
-    expect(formatKb(101)).toBe('0.10 KB')
   })
 })

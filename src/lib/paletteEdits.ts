@@ -11,8 +11,9 @@
  * replays the list on the new SVG (see `replayEdits`), and the trace of another image empties it.
  */
 
-import { normalizeHex, type PaletteEdit } from '@/lib/palette'
+import type { PaletteEdit } from '@/lib/palette'
 import { replayEdits } from '@/lib/replay'
+import { normalizeHex } from '@/lib/svg'
 
 export type RecolorEdit = Extract<PaletteEdit, { kind: 'recolor' }>
 

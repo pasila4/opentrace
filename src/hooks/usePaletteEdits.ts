@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useReducer } from 'react'
 
 import { applyEdit, applyEdits, extractPalette, type PaletteColor, type PaletteEdit } from '@/lib/palette'
-import { allEdits, NO_EDITS, reducePaletteEdits, type RecolorEdit, type ReplayNote } from '@/lib/paletteEdits'
+import {
+  allEdits,
+  NO_EDITS,
+  reducePaletteEdits,
+  type PaletteEditAction,
+  type PaletteEditState,
+  type RecolorEdit,
+  type ReplayNote,
+} from '@/lib/paletteEdits'
 
 export interface PaletteEdits {
   /** The traced SVG with every edit applied, draft included: what to show and export. */
@@ -24,6 +32,13 @@ export interface PaletteEdits {
   clearEdits: () => void
 }
 
+/** The edit list's own actions, plus storing a state that was already worked out during render. */
+type StoredAction = PaletteEditAction | { type: 'store'; state: PaletteEditState }
+
+function reduce(state: PaletteEditState, action: StoredAction): PaletteEditState {
+  return action.type === 'store' ? action.state : reducePaletteEdits(state, action)
+}
+
 /**
  * Holds the user's palette edits and applies them to the traced SVG. The traced SVG is never
  * changed: the edited SVG is always derived from it and the edit list.
@@ -32,10 +47,10 @@ export interface PaletteEdits {
  * retrace, and the edits are replayed on it; an SVG for another image starts with no edits.
  */
 export function usePaletteEdits(tracedSvg: string | null, imageId: number | null): PaletteEdits {
-  const [stored, dispatch] = useReducer(reducePaletteEdits, NO_EDITS)
+  const [stored, dispatch] = useReducer(reduce, NO_EDITS)
 
-  // The stored list catches up with a new trace in the effect below. Until it has, the same step
-  // is worked out here, so no render ever shows a new trace with the old list.
+  // A new trace is taken into the list here, during render, so no render ever shows a new trace
+  // with the old list. The effect below then stores that very result: the replay runs once.
   const state = useMemo(
     () =>
       tracedSvg === null || imageId === null
@@ -44,8 +59,8 @@ export function usePaletteEdits(tracedSvg: string | null, imageId: number | null
     [stored, tracedSvg, imageId],
   )
   useEffect(() => {
-    if (tracedSvg !== null && imageId !== null) dispatch({ type: 'traced', imageId, svg: tracedSvg })
-  }, [tracedSvg, imageId])
+    if (state !== stored) dispatch({ type: 'store', state })
+  }, [state, stored])
 
   const committedSvg = useMemo(
     () => (tracedSvg === null ? null : applyEdits(tracedSvg, state.edits)),

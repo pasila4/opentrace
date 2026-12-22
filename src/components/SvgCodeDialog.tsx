@@ -12,8 +12,9 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { formatBytes } from '@/lib/bytes'
 import { highlightSvg, type SvgTokenKind } from '@/lib/highlight'
-import { formatKb, svgStats } from '@/lib/stats'
+import type { SvgStats } from '@/lib/stats'
 
 const TOKEN_CLASS: Record<SvgTokenKind, string> = {
   punctuation: 'text-muted-foreground',
@@ -52,12 +53,13 @@ function HighlightedSvg({ svg }: { svg: string }) {
 interface SvgCodeDialogProps {
   /** The current SVG text: exactly what Save writes and Copy copies. */
   svg: string
+  /** Size, paths and colours of `svg`. */
+  stats: SvgStats
   onCopy: () => void
 }
 
 /** A button that opens the raw SVG code, syntax highlighted, in a dialog. */
-export function SvgCodeDialog({ svg, onCopy }: SvgCodeDialogProps) {
-  const stats = useMemo(() => svgStats(svg), [svg])
+export function SvgCodeDialog({ svg, stats, onCopy }: SvgCodeDialogProps) {
   return (
     <Dialog>
       <Tooltip>
@@ -75,7 +77,7 @@ export function SvgCodeDialog({ svg, onCopy }: SvgCodeDialogProps) {
         <DialogHeader>
           <DialogTitle>SVG code</DialogTitle>
           <DialogDescription className="font-mono text-xs">
-            {formatKb(stats.bytes)} · {stats.paths} {stats.paths === 1 ? 'path' : 'paths'} · {stats.colors}{' '}
+            {formatBytes(stats.bytes)} · {stats.paths} {stats.paths === 1 ? 'path' : 'paths'} · {stats.colors}{' '}
             {stats.colors === 1 ? 'colour' : 'colours'}
           </DialogDescription>
         </DialogHeader>
