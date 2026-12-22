@@ -1,11 +1,13 @@
 import { FolderOpen } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
+import { CanvaStatus } from '@/components/CanvaStatus'
 import { ControlPanel } from '@/components/ControlPanel'
 import { DropZone } from '@/components/DropZone'
 import { ExportBar } from '@/components/ExportBar'
 import { PaletteInspector } from '@/components/PaletteInspector'
+import { ReplayNote } from '@/components/ReplayNote'
 import { StatusBar } from '@/components/StatusBar'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
@@ -17,6 +19,7 @@ import { useOriginalImage } from '@/hooks/useOriginalImage'
 import { usePaletteEdits } from '@/hooks/usePaletteEdits'
 import { useTraceSettings } from '@/hooks/useTraceSettings'
 import { errorMessage, pickImage } from '@/lib/api'
+import { CANVA_MAX_COLORS } from '@/lib/canva'
 import { DEFAULT_VIEW_PREFS, type ViewPrefs } from '@/lib/viewPrefs'
 
 export default function App() {
@@ -28,18 +31,24 @@ export default function App() {
   // View mode and canvas background: the viewport state that outlives an image.
   const [viewPrefs, setViewPrefs] = useState<ViewPrefs>(DEFAULT_VIEW_PREFS)
   // `traced.result.svg` is the trace as the backend returned it; `palette.editedSvg` is that SVG
-  // with the user's palette edits applied, and is what the preview shows.
-  const palette = usePaletteEdits(traced?.result.svg ?? null)
+  // with the user's palette edits applied, and is what the preview shows. The edits belong to one
+  // image: they are replayed on each retrace and forgotten when another image is traced.
+  const palette = usePaletteEdits(traced?.result.svg ?? null, imageId)
   const { clearEdits } = palette
+  const { reset: resetSettings, setSetting } = tuning
+
+  // Reset starts over: the preset's settings and no palette edits.
+  const reset = useCallback(() => {
+    resetSettings()
+    clearEdits()
+  }, [resetSettings, clearEdits])
+
+  // "Optimize for Canva" only caps the colours of the trace; the retrace follows from the settings.
+  const optimizeForCanva = useCallback(() => setSetting('maxColors', CANVA_MAX_COLORS), [setSetting])
 
   useEffect(() => {
     if (error !== null) toast.error(error)
   }, [error])
-
-  // Palette edits belong to one image: they survive retraces but not opening another image.
-  useLayoutEffect(() => {
-    clearEdits()
-  }, [imageId, clearEdits])
 
   const chooseImage = useCallback(async () => {
     try {
@@ -100,7 +109,10 @@ export default function App() {
                   onCommitRecolor={palette.commitRecolor}
                   onDelete={(color) => palette.applyEdit({ kind: 'delete', color })}
                   onMerge={(from, into) => palette.applyEdit({ kind: 'merge', from, into })}
-                />
+                >
+                  <CanvaStatus svg={palette.editedSvg ?? traced.result.svg} onOptimize={optimizeForCanva} />
+                  <ReplayNote note={palette.lastReplay} />
+                </PaletteInspector>
               </div>
             )}
           </main>
@@ -110,7 +122,8 @@ export default function App() {
             error={traced === null ? null : error}
             canRetrace={traced !== null}
             onRetrace={retrace}
-            onReset={tuning.reset}
+            onReset={reset}
+            resettable={palette.edits.length > 0}
           />
         </div>
 

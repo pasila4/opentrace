@@ -119,3 +119,76 @@ describe('palette edit list', () => {
     expect(allEdits(state)).toEqual([])
   })
 })
+
+/** `SVG` traced again: every colour a few steps off, and the navy gone. */
+const RETRACED = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="8" height="8">
+<path d="M0,0Z" fill="#DA2A26"/>
+<path d="M1,0Z" fill="#DA2A26"/>
+<path d="M2,0Z" fill="#FDFEFF"/>
+</svg>
+`
+
+describe('palette edits across traces', () => {
+  const firstTrace: PaletteEditAction = { type: 'traced', imageId: 1, svg: SVG }
+  const recolorRed: PaletteEditAction = { type: 'apply', edit: { kind: 'recolor', from: '#DC2828', to: '#00AA55' } }
+  const deleteNavy: PaletteEditAction = { type: 'apply', edit: { kind: 'delete', color: '#102030' } }
+
+  it('replays the edits on a retrace of the same image and notes how many were reapplied and dropped', () => {
+    const state = run(firstTrace, recolorRed, deleteNavy, { type: 'traced', imageId: 1, svg: RETRACED })
+
+    expect(extractPalette(applyEdits(RETRACED, allEdits(state))).map((color) => color.hex)).toEqual([
+      '#00AA55',
+      '#FDFEFF',
+    ])
+    expect(state.edits).toHaveLength(1)
+    expect(state.lastReplay).toEqual({ reapplied: 1, dropped: 1 })
+  })
+
+  it('has no replay note before any retrace, or when a retrace had no edits to replay', () => {
+    expect(run(firstTrace, recolorRed).lastReplay).toBeNull()
+    expect(run(firstTrace, { type: 'traced', imageId: 1, svg: RETRACED }).lastReplay).toBeNull()
+  })
+
+  it('keeps a recolour that was still being picked when the retrace arrived', () => {
+    const state = run(
+      firstTrace,
+      { type: 'preview', from: '#DC2828', to: '#00AA55' },
+      { type: 'traced', imageId: 1, svg: RETRACED },
+    )
+
+    expect(state.draft).toBeNull()
+    expect(state.edits).toEqual([{ kind: 'recolor', from: '#DA2A26', to: '#00AA55' }])
+  })
+
+  it('changes nothing when the same trace is reported again', () => {
+    const state = run(firstTrace, recolorRed)
+
+    expect(reducePaletteEdits(state, firstTrace)).toBe(state)
+  })
+
+  it('forgets the edits and the replay note when another image is traced', () => {
+    const state = run(firstTrace, recolorRed, deleteNavy, { type: 'traced', imageId: 1, svg: RETRACED }, {
+      type: 'traced',
+      imageId: 2,
+      svg: RETRACED,
+    })
+
+    expect(allEdits(state)).toEqual([])
+    expect(state.lastReplay).toBeNull()
+  })
+
+  it('clears the edit list and the replay note on clear, and still replays edits made afterwards', () => {
+    const cleared = run(firstTrace, recolorRed, deleteNavy, { type: 'traced', imageId: 1, svg: RETRACED }, {
+      type: 'clear',
+    })
+    expect(allEdits(cleared)).toEqual([])
+    expect(cleared.lastReplay).toBeNull()
+
+    const state = [
+      { type: 'apply', edit: { kind: 'delete', color: '#FDFEFF' } } as const,
+      { type: 'traced', imageId: 1, svg: SVG } as const,
+    ].reduce<ReturnType<typeof run>>(reducePaletteEdits, cleared)
+    expect(state.edits).toEqual([{ kind: 'delete', color: '#FFFFFF' }])
+    expect(state.lastReplay).toEqual({ reapplied: 1, dropped: 0 })
+  })
+})

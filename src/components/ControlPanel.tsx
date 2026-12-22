@@ -31,12 +31,14 @@ interface ControlPanelProps {
   canRetrace: boolean
   onRetrace: () => void
   onReset: () => void
+  /** Reset has something to undo besides changed settings, such as palette edits. */
+  resettable?: boolean
   /** Extra controls from other features, shown after the main controls. */
   children?: ReactNode
 }
 
 /** The tuning sidebar: preset, trace controls, advanced thresholds, Retrace and Reset. */
-export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onReset, children }: ControlPanelProps) {
+export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onReset, resettable = false, children }: ControlPanelProps) {
   const preset = PRESETS.find((candidate) => candidate.id === tuning.presetId)
 
   return (
@@ -113,12 +115,12 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="sm" variant="outline" onClick={onReset} disabled={!tuning.modified}>
+              <Button size="sm" variant="outline" onClick={onReset} disabled={!tuning.modified && !resettable}>
                 <RotateCcw aria-hidden />
                 Reset
               </Button>
             </TooltipTrigger>
-            <TooltipContent className="max-w-64">Put every control back to this preset's defaults.</TooltipContent>
+            <TooltipContent className="max-w-64">Put every control back to this preset's defaults and clear the palette edits.</TooltipContent>
           </Tooltip>
         </div>
         <span className="sr-only" role="status">
