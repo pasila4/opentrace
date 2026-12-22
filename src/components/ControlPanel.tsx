@@ -80,7 +80,8 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
           <Tooltip>
             <TooltipTrigger asChild>
               <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-sm py-1 text-sm font-medium text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-                <ChevronRight className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-90" aria-hidden />
+                {/* Keyed off `aria-expanded`: as a tooltip trigger the button carries the tooltip's `data-state`. */}
+                <ChevronRight className="h-3.5 w-3.5 transition-transform group-aria-expanded:rotate-90" aria-hidden />
                 Advanced
               </CollapsibleTrigger>
             </TooltipTrigger>
