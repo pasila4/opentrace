@@ -96,7 +96,7 @@ export function PaletteInspector({
                 <TooltipTrigger asChild>
                   <Toggle
                     size="sm"
-                    className="h-6 min-w-6 px-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary-hover"
+                    className="h-6 min-w-6 px-1 aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary-hover"
                     pressed={marked.includes(row.hex)}
                     onPressedChange={() => toggle(row.hex)}
                     aria-label={`Select ${row.hex} for merging`}
