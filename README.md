@@ -60,16 +60,21 @@ Choosing a preset moves every control to that preset's values, so you can see wh
 
 **Comparison viewport**
 
-- Four views: split with a draggable divider, side-by-side, SVG only, and outline (path outlines only, for checking curve quality and stray shapes).
+- Four views: split with a draggable divider, side-by-side, SVG only, and outline (path outlines only, drawn as a thin blue line, for checking curve quality and stray shapes). The outline is only a view; the saved SVG is not changed.
 - Zoom with the mouse wheel from 25% to 1600% and pan by dragging. Zoom and pan are shared by the original and the vector.
 - **Fit to screen** and **100%** buttons.
-- Canvas background: checkerboard, dark, light or a custom colour.
+- Canvas background: checkerboard, dark, light or a custom colour. The choice is separate from the app theme, so a logo can be checked on dark and on white in either theme.
 
 **Export and stats**
 
 - SVG file size, path count, colour count and trace time are shown for every trace.
 - Save through the native save dialog with the original file's name suggested, or copy the SVG code to the clipboard.
 - View the raw SVG code with syntax highlighting.
+
+**Light and dark themes**
+
+- The app follows the system's light or dark setting on first launch.
+- The sun and moon button in the header switches theme, and the choice is remembered.
 - The app remembers your last preset, view mode and canvas background. Images are not remembered.
 
 **What the exported SVG looks like**
@@ -180,13 +185,23 @@ Linux builds are not produced.
 
 ### App icon
 
-The icon source is `src-tauri/app-icon.svg`. After editing it, regenerate the icon set in `src-tauri/icons/`:
+The icon is a vector-blue Bézier curve with two white anchor points on a deep-slate rounded square. Its source is `src-tauri/app-icon.svg`. After editing it, regenerate the icon set in `src-tauri/icons/`:
 
 ```sh
 npm run tauri icon src-tauri/app-icon.svg
 rm -rf src-tauri/icons/ios src-tauri/icons/android   # mobile icons are not used
 cp src-tauri/app-icon.svg public/favicon.svg          # the mark shown in the app header
 ```
+
+### Colours and themes
+
+The brand colours are pure white `#FFFFFF`, vector blue `#2563EB` and deep slate `#0F172A`.
+
+- Every colour is a CSS variable in `src/index.css`, defined once for the light theme (`:root`) and once for the dark theme (`.dark`), and used through the Tailwind tokens in `tailwind.config.ts`. Components use the tokens and never a hex code.
+- Blue is the primary colour and is used sparingly: the main action of a view, selected and "on" states, the slider, focus rings, the split divider, the drop highlight, the busy indicator and the outline stroke. Surfaces, borders, text and secondary buttons are neutral slate.
+- `primary` is the blue fill under white text. `brand` is blue as text, icon or thin line; it is the lighter `#60A5FA` on the dark theme, where `#2563EB` does not have enough contrast.
+- Success, warning and error each have a base colour for marks and edges and a `-text` shade that is readable as text.
+- `src/lib/brandPalette.test.ts` checks the variable values, the WCAG AA contrast of the colour pairs in use, and that no component hard-codes a colour.
 
 ## License
 
