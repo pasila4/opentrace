@@ -90,7 +90,7 @@ describe('LiveTrace', () => {
     await settle()
 
     expect(live.getState()).toEqual({
-      traced: { name: 'mark.png', result: resultWith(3) },
+      traced: { imageId: 1, name: 'mark.png', result: resultWith(3) },
       busy: false,
       error: null,
     })
@@ -184,7 +184,7 @@ describe('LiveTrace', () => {
     await settle()
 
     expect(live.getState()).toEqual({
-      traced: { name: 'mark.png', result: resultWith(3) },
+      traced: { imageId: 1, name: 'mark.png', result: resultWith(3) },
       busy: false,
       error: 'Tracing failed: out of shapes',
     })
@@ -233,7 +233,7 @@ describe('LiveTrace', () => {
 
     expect(traces).toHaveLength(1)
     expect(live.getState()).toEqual({
-      traced: { name: 'mark.png', result: resultWith(3) },
+      traced: { imageId: 1, name: 'mark.png', result: resultWith(3) },
       busy: false,
       error: '"notes.gif" is not a supported image.',
     })
@@ -243,7 +243,7 @@ describe('LiveTrace', () => {
     traces[1].resolve(resultWith(2))
     await settle()
 
-    expect(live.getState().traced).toEqual({ name: 'mark.png', result: resultWith(2) })
+    expect(live.getState().traced).toEqual({ imageId: 1, name: 'mark.png', result: resultWith(2) })
   })
 
   it('does not let a first image that failed to open enable tracing', async () => {
@@ -268,7 +268,27 @@ describe('LiveTrace', () => {
     traces[1].resolve(resultWith(5))
     await settle()
 
-    expect(live.getState().traced).toEqual({ name: 'badge.webp', result: resultWith(5) })
+    expect(live.getState().traced).toEqual({ imageId: 2, name: 'badge.webp', result: resultWith(5) })
+  })
+
+  it('keeps the image id across retraces and changes it when the same file is opened again', async () => {
+    const { live, traces } = await opened()
+    live.retrace(withSpeckle(5))
+    await settle()
+    traces[1].resolve(resultWith(2))
+    await settle()
+
+    expect(live.getState().traced?.imageId).toBe(1)
+
+    live.open('/logos/mark.png', CANVA_LOGO_SETTINGS)
+    await settle()
+
+    expect(live.getState().traced?.imageId).toBe(1)
+
+    traces[2].resolve(resultWith(3))
+    await settle()
+
+    expect(live.getState().traced?.imageId).toBe(2)
   })
 
   it('tells subscribers about every change until they unsubscribe', async () => {

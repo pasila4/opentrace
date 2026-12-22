@@ -1,9 +1,11 @@
 import { FolderOpen } from 'lucide-react'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useLayoutEffect } from 'react'
 import { toast } from 'sonner'
 
 import { ControlPanel } from '@/components/ControlPanel'
 import { DropZone } from '@/components/DropZone'
+import { ExportBar } from '@/components/ExportBar'
+import { PaletteInspector } from '@/components/PaletteInspector'
 import { PreviewCanvas } from '@/components/PreviewCanvas'
 import { StatusBar } from '@/components/StatusBar'
 import { Button } from '@/components/ui/button'
@@ -11,16 +13,27 @@ import { Toaster } from '@/components/ui/sonner'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { useLiveTrace } from '@/hooks/useLiveTrace'
+import { usePaletteEdits } from '@/hooks/usePaletteEdits'
 import { useTraceSettings } from '@/hooks/useTraceSettings'
 import { errorMessage, pickImage } from '@/lib/api'
 
 export default function App() {
   const tuning = useTraceSettings()
   const { traced, busy, error, open: openPath, retrace } = useLiveTrace(tuning.settings)
+  // `traced.result.svg` is the trace as the backend returned it; `palette.editedSvg` is that SVG
+  // with the user's palette edits applied, and is what the preview shows.
+  const palette = usePaletteEdits(traced?.result.svg ?? null)
+  const { clearEdits } = palette
 
   useEffect(() => {
     if (error !== null) toast.error(error)
   }, [error])
+
+  // Palette edits belong to one image: they survive retraces but not opening another image.
+  const imageId = traced?.imageId
+  useLayoutEffect(() => {
+    clearEdits()
+  }, [imageId, clearEdits])
 
   const chooseImage = useCallback(async () => {
     try {
@@ -60,12 +73,24 @@ export default function App() {
             {traced === null ? (
               <DropZone hovering={hovering} busy={busy} error={error} onChoose={() => void chooseImage()} />
             ) : (
-              <PreviewCanvas
-                svg={traced.result.svg}
-                label={`Vector trace of ${traced.name}`}
-                busy={busy}
-                hovering={hovering}
-              />
+              <div className="flex h-full">
+                <div className="min-w-0 flex-1">
+                  <PreviewCanvas
+                    svg={palette.editedSvg ?? traced.result.svg}
+                    label={`Vector trace of ${traced.name}`}
+                    busy={busy}
+                    hovering={hovering}
+                  />
+                </div>
+                <PaletteInspector
+                  palette={palette.palette}
+                  draft={palette.draft}
+                  onPreviewRecolor={palette.previewRecolor}
+                  onCommitRecolor={palette.commitRecolor}
+                  onDelete={(color) => palette.applyEdit({ kind: 'delete', color })}
+                  onMerge={(from, into) => palette.applyEdit({ kind: 'merge', from, into })}
+                />
+              </div>
             )}
           </main>
           <ControlPanel
@@ -78,6 +103,14 @@ export default function App() {
           />
         </div>
 
+        {traced !== null && (
+          // `svg` is the current SVG text, palette edits included: stats, save, copy and the code view all follow it.
+          <ExportBar
+            name={traced.name}
+            svg={palette.editedSvg ?? traced.result.svg}
+            traceMs={traced.result.stats.traceMs}
+          />
+        )}
         {traced !== null && <StatusBar name={traced.name} result={traced.result} />}
       </div>
       <Toaster position="bottom-right" />

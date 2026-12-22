@@ -13,6 +13,8 @@ export interface TraceBackend {
 }
 
 export interface Traced {
+  /** Counts the images opened so far; changes whenever a result is for a newly opened image. */
+  imageId: number
   /** File name of the traced image. */
   name: string
   result: TraceResult
@@ -35,8 +37,9 @@ export class LiveTrace {
   private readonly listeners = new Set<() => void>()
   private readonly backend: TraceBackend
   private readonly delayMs: number
-  /** Resolves to the name of the image the backend holds once it has been loaded. */
-  private image: Promise<string> | null = null
+  /** Resolves to the image the backend holds once it has been loaded. */
+  private image: Promise<Omit<Traced, 'result'>> | null = null
+  private opened = 0
   /** Number of the newest request; anything older may no longer change the state. */
   private latest = 0
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -58,7 +61,8 @@ export class LiveTrace {
   /** Loads the image at `path` and traces it straight away. */
   open(path: string, settings: TraceSettings): void {
     const previous = this.image
-    const loading = this.backend.loadImage(path).then(() => fileName(path))
+    const imageId = ++this.opened
+    const loading = this.backend.loadImage(path).then(() => ({ imageId, name: fileName(path) }))
     this.image = loading
     // A file that cannot be opened leaves the backend holding the image it had before.
     loading.catch(() => {
@@ -98,10 +102,10 @@ export class LiveTrace {
     if (image === null) return
     this.setState({ ...this.state, busy: true, error: null })
     try {
-      const name = await image
+      const loaded = await image
       const result = await this.backend.traceImage(settings, { fresh })
       if (request !== this.latest) return
-      this.setState({ traced: { name, result }, busy: false, error: null })
+      this.setState({ traced: { ...loaded, result }, busy: false, error: null })
     } catch (reason) {
       // A superseded trace is cancelled by the backend; that is not an error worth showing.
       if (request !== this.latest) return
