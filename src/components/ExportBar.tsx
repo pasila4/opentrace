@@ -1,5 +1,5 @@
 import { Copy, Download } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { SvgCodeDialog } from '@/components/SvgCodeDialog'
@@ -33,7 +33,7 @@ interface ExportBarProps {
 
 /** Live output stats on the left; save, copy and view-code actions on the right. */
 export function ExportBar({ name, svg, traceMs }: ExportBarProps) {
-  const stats = svgStats(svg)
+  const stats = useMemo(() => svgStats(svg), [svg])
   const [saving, setSaving] = useState(false)
 
   const save = useCallback(async () => {

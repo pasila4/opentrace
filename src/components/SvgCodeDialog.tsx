@@ -57,7 +57,7 @@ interface SvgCodeDialogProps {
 
 /** A button that opens the raw SVG code, syntax highlighted, in a dialog. */
 export function SvgCodeDialog({ svg, onCopy }: SvgCodeDialogProps) {
-  const stats = svgStats(svg)
+  const stats = useMemo(() => svgStats(svg), [svg])
   return (
     <Dialog>
       <Tooltip>
