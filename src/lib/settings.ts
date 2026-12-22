@@ -34,7 +34,10 @@ export interface TraceSettings {
   backgroundTolerance: number | null
 }
 
-/** The Canva Logo preset: colour, cutout shapes, spline curves, at most five colours. */
+/**
+ * The Canva Logo preset: colour, cutout shapes, spline curves, at most five colours. The 2x
+ * upscale is on for every preset, for the smoothest outlines.
+ */
 export const CANVA_LOGO_SETTINGS: TraceSettings = {
   colorMode: 'color',
   layering: 'cutout',
@@ -43,12 +46,12 @@ export const CANVA_LOGO_SETTINGS: TraceSettings = {
   filterSpeckle: 4,
   colorPrecision: 6,
   layerDifference: 16,
-  simplify: null,
+  simplify: 0.7,
   pathPrecision: 2,
   cornerThreshold: 60,
   segmentLength: 4,
   spliceThreshold: 45,
-  upscale: false,
+  upscale: true,
   removeBackground: false,
   removeEnclosed: false,
   backgroundTolerance: null,

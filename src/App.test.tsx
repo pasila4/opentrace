@@ -298,7 +298,7 @@ describe('background removal', () => {
     const user = launch()
     const help = screen.getByRole('button', { name: /^Remove background/ })
     help.focus()
-    expect((await screen.findByRole('tooltip')).textContent).toMatch(/flat, single-colour backdrop/)
+    expect((await screen.findByRole('tooltip')).textContent).toMatch(/Erases the background behind your logo/)
 
     await user.tab()
     expect(document.activeElement).toBe(screen.getByRole('switch', { name: 'Remove background' }))
@@ -311,7 +311,7 @@ describe('background removal', () => {
     expect(document.activeElement).toBe(screen.getByRole('switch', { name: 'Also remove enclosed areas' }))
     await user.tab()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Tolerance/ }))
-    expect((await screen.findByRole('tooltip')).textContent).toMatch(/still be removed/)
+    expect((await screen.findByRole('tooltip')).textContent).toMatch(/to get erased/)
     await user.tab()
     expect(document.activeElement).toBe(within(screen.getByLabelText('Tolerance')).getByRole('slider'))
   })

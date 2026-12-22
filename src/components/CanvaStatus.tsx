@@ -34,7 +34,7 @@ export function CanvaStatus({ stats, onOptimize }: CanvaStatusProps) {
             {check.label}
           </Badge>
         </TooltipTrigger>
-        <TooltipContent>{check.detail}</TooltipContent>
+        <TooltipContent className="max-w-64 leading-relaxed">{check.detail}</TooltipContent>
       </Tooltip>
 
       {!check.friendly && (
@@ -47,7 +47,9 @@ export function CanvaStatus({ stats, onOptimize }: CanvaStatusProps) {
                 Optimize for Canva
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Set max colours to {CANVA_MAX_COLORS} and retrace</TooltipContent>
+            <TooltipContent className="max-w-64 leading-relaxed">
+              Joins similar shades until only {CANVA_MAX_COLORS} colours are left, so Canva lets you recolour the file. It sets Max colours to {CANVA_MAX_COLORS} and traces again.
+            </TooltipContent>
           </Tooltip>
         </>
       )}

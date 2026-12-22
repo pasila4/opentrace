@@ -32,7 +32,8 @@ export function BackgroundControls({ settings, outcome, onChange }: BackgroundCo
         <div className="flex items-center gap-2">
           <HelpLabel
             label={REMOVE_LABEL}
-            tooltip="Clears a flat, single-colour backdrop before tracing, so the SVG holds only the logo. Works on plain backdrops, not on photos or gradients."
+            tooltip="Erases the background behind your logo, so only the logo is left and everything around it is see-through. The app finds the background colour by itself from the edges of the picture."
+            tip="Works best on a plain background of one colour, even a rough or grainy one. It cannot cut a logo out of a photo."
           />
           <Switch
             aria-label={REMOVE_LABEL}
@@ -53,7 +54,11 @@ export function BackgroundControls({ settings, outcome, onChange }: BackgroundCo
           <div className="flex items-center gap-2">
             <HelpLabel
               label={ENCLOSED_LABEL}
-              tooltip="Also clears backdrop-coloured areas the logo surrounds, such as the inside of an O. Leave it off when those areas are part of the logo."
+              tooltip="Also erases background-coloured areas that are closed in by the logo, such as the inside of an O."
+              points={[
+                { term: 'Off', text: 'Only the background around the logo is erased. Choose this when closed-in areas belong to the logo, such as white eyes on a white page.' },
+                { term: 'On', text: 'Every area in the background colour is erased, wherever it is.' },
+              ]}
             />
             <Switch
               aria-label={ENCLOSED_LABEL}
@@ -66,7 +71,12 @@ export function BackgroundControls({ settings, outcome, onChange }: BackgroundCo
             <div className="flex items-center gap-2">
               <HelpLabel
                 label={TOLERANCE_LABEL}
-                tooltip="How far a colour may be from the backdrop and still be removed. It is measured from the image, which also takes in faint compression noise beside the logo; a value you choose is exact. Raise it if specks of backdrop remain; lower it if pale parts of the logo disappear."
+                tooltip="How close to the background colour something must be to get erased. On Auto the app measures the best value from your picture, and also cleans faint smudges beside the logo."
+                points={[
+                  { term: 'Lower', text: 'Erases only colours almost identical to the background. Use it if pale or dark parts of your logo disappear.' },
+                  { term: 'Higher', text: 'Erases more. Use it if bits of the background are left behind.' },
+                ]}
+                tip="Press Auto to go back to the measured value."
               />
               <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
                 {chosen ?? (used === null ? 'Auto' : `${used} (auto)`)}

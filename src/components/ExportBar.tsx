@@ -11,12 +11,17 @@ import { copySvg, saveSvg } from '@/lib/export'
 import { fileName } from '@/lib/files'
 import type { SvgStats } from '@/lib/stats'
 
-function Readout({ label, value }: { label: string; value: string }) {
+function Readout({ label, value, help }: { label: string; value: string; help: string }) {
   return (
-    <div className="flex items-baseline gap-1.5">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-mono tabular-nums text-foreground">{value}</dd>
-    </div>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div className="flex cursor-help items-baseline gap-1.5">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="font-mono tabular-nums text-foreground">{value}</dd>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64 leading-relaxed">{help}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -62,10 +67,10 @@ export function ExportBar({ name, svg, stats, traceMs }: ExportBarProps) {
       className="flex h-12 shrink-0 items-center gap-4 border-t bg-background px-4 text-xs"
     >
       <dl aria-label="Output stats" className="flex min-w-0 items-center gap-5 overflow-hidden whitespace-nowrap">
-        <Readout label="Size" value={formatBytes(stats.bytes)} />
-        <Readout label="Paths" value={String(stats.paths)} />
-        <Readout label="Colours" value={String(stats.colors)} />
-        <Readout label="Trace" value={`${Math.round(traceMs)} ms`} />
+        <Readout label="Size" value={formatBytes(stats.bytes)} help="How big the finished file is. Smaller files load faster. Canva accepts files up to 3 MB." />
+        <Readout label="Paths" value={String(stats.paths)} help="How many separate shapes the result is made of. Fewer shapes are easier to edit." />
+        <Readout label="Colours" value={String(stats.colors)} help="How many different colours the result uses. Canva lets you recolour files with five or fewer." />
+        <Readout label="Trace" value={`${Math.round(traceMs)} ms`} help="How long the last conversion took, in thousandths of a second." />
       </dl>
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -77,7 +82,7 @@ export function ExportBar({ name, svg, stats, traceMs }: ExportBarProps) {
               Copy SVG
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Copy the SVG code to the clipboard</TooltipContent>
+          <TooltipContent className="max-w-64 leading-relaxed">Copies the result as text, ready to paste into a design tool or a web page</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -86,7 +91,9 @@ export function ExportBar({ name, svg, stats, traceMs }: ExportBarProps) {
               Save SVG
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Save the SVG to a file</TooltipContent>
+          <TooltipContent className="max-w-64 leading-relaxed">
+            Saves the result as an SVG file: a picture that stays sharp at any size and opens in Canva, Figma, Illustrator and web browsers
+          </TooltipContent>
         </Tooltip>
       </div>
     </section>

@@ -32,8 +32,8 @@ export function canvaCheck({ colors, bytes }: { colors: number; bytes: number })
       ? `Canva-friendly: ${colors}/${CANVA_MAX_COLORS} colours`
       : `${colors} colours, over Canva's ${CANVA_MAX_COLORS}`,
     detail: friendly
-      ? 'Canva should let you change every colour of this SVG.'
-      : `Canva may lock the colours of an SVG with more than ${CANVA_MAX_COLORS}.`,
+      ? 'Canva is a popular online design tool. With five colours or fewer, Canva should let you change every colour of this file after you upload it.'
+      : `Canva is a popular online design tool. It may not let you change the colours of a file with more than ${CANVA_MAX_COLORS}.`,
     sizeWarning:
       bytes > CANVA_MAX_BYTES
         ? `This SVG is ${formatBytes(bytes)}. Canva may refuse uploads over ${CANVA_MAX_MEGABYTES} MB.`

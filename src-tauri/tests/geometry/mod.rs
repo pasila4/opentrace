@@ -1,7 +1,7 @@
 //! Reads the geometry back out of an exported SVG so tests can check where shapes ended up.
 #![allow(dead_code)]
 
-/// The box around every on-curve point of one or more paths.
+/// The box around the outline of one or more paths.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds {
     pub min_x: f64,
@@ -127,7 +127,11 @@ fn tokens(d: &str) -> Vec<Token> {
     tokens
 }
 
-/// Calls `visit` with the absolute position of every on-curve point of the `M L C Z` path `d`.
+/// How many points of each curve [`walk`] visits.
+const CURVE_SAMPLES: u32 = 16;
+
+/// Calls `visit` with absolute positions along the outline of the `M L C Z` path `d`: the end of
+/// every segment, and points along every curve, which bulges past the line between its ends.
 fn walk(d: &str, mut visit: impl FnMut(f64, f64)) {
     let (mut x, mut y, mut start) = (0.0, 0.0, (0.0, 0.0));
     let mut command = 'M';
@@ -151,12 +155,26 @@ fn walk(d: &str, mut visit: impl FnMut(f64, f64)) {
                 if pending.len() < needed {
                     continue;
                 }
-                let (end_x, end_y) = (pending[needed - 2], pending[needed - 1]);
-                if command.is_ascii_lowercase() {
-                    (x, y) = (x + end_x, y + end_y);
-                } else {
-                    (x, y) = (end_x, end_y);
+                let (from_x, from_y) = (x, y);
+                let absolute = |index: usize| {
+                    if command.is_ascii_lowercase() {
+                        (from_x + pending[index], from_y + pending[index + 1])
+                    } else {
+                        (pending[index], pending[index + 1])
+                    }
+                };
+                if needed == 6 {
+                    let (first, second, end) = (absolute(0), absolute(2), absolute(4));
+                    for step in 1..CURVE_SAMPLES {
+                        let t = f64::from(step) / f64::from(CURVE_SAMPLES);
+                        let u = 1.0 - t;
+                        let at = |from: f64, first: f64, second: f64, end: f64| {
+                            u * u * u * from + 3.0 * u * u * t * first + 3.0 * u * t * t * second + t * t * t * end
+                        };
+                        visit(at(from_x, first.0, second.0, end.0), at(from_y, first.1, second.1, end.1));
+                    }
                 }
+                (x, y) = absolute(needed - 2);
                 pending.clear();
                 match command {
                     'M' => (start, command) = ((x, y), 'L'),

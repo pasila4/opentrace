@@ -1,6 +1,7 @@
 import { Check, Merge, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
+import { HelpLabel } from '@/components/HelpLabel'
 import { Button } from '@/components/ui/button'
 import { Toggle } from '@/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -61,7 +62,19 @@ export function PaletteInspector({
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-l bg-background" aria-label="Palette inspector">
       <div className="flex h-10 shrink-0 items-center justify-between border-b px-3">
-        <h2 className="text-sm font-medium">Palette</h2>
+        <h2>
+          <HelpLabel
+            label="Palette"
+            tooltip="Every colour used in your result. Here you can change the colours without tracing again."
+            points={[
+              { term: 'Coloured square', text: 'Click it to pick a new colour. Every shape of that colour changes.' },
+              { term: 'Code beside it', text: 'The exact name of the colour: a # sign and six letters or digits. You can type it into Canva and other design tools.' },
+              { term: 'Paths', text: 'How many separate shapes use the colour.' },
+              { term: 'Tick', text: 'Tick two colours, then press Merge selected, to turn them into one colour.' },
+              { term: 'Bin', text: 'Deletes the colour and every shape that uses it.' },
+            ]}
+          />
+        </h2>
         <span className="font-mono text-xs text-muted-foreground">
           {shown.size} {shown.size === 1 ? 'colour' : 'colours'}
         </span>
@@ -87,7 +100,7 @@ export function PaletteInspector({
                     className="h-6 w-6 shrink-0 cursor-pointer appearance-none rounded border border-control bg-transparent p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [&::-moz-color-swatch]:rounded-sm [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-sm [&::-webkit-color-swatch]:border-0"
                   />
                 </TooltipTrigger>
-                <TooltipContent>Pick a new colour for every shape of this colour</TooltipContent>
+                <TooltipContent>Click to pick a new colour. Every shape of this colour changes.</TooltipContent>
               </Tooltip>
               <span className="font-mono text-xs text-foreground">{row.hex}</span>
               <span className="ml-auto font-mono text-xs text-muted-foreground">
@@ -105,7 +118,7 @@ export function PaletteInspector({
                     <Check aria-hidden />
                   </Toggle>
                 </TooltipTrigger>
-                <TooltipContent>Select two colours to merge them</TooltipContent>
+                <TooltipContent>Tick two colours, then press Merge selected to turn them into one</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -119,7 +132,7 @@ export function PaletteInspector({
                     <Trash2 aria-hidden />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Remove every shape of this colour</TooltipContent>
+                <TooltipContent>Delete this colour and every shape that uses it</TooltipContent>
               </Tooltip>
             </li>
           ))}

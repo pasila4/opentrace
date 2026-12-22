@@ -71,12 +71,14 @@ pub fn fit_for_tracing(image: &RgbaImage) -> Option<RgbaImage> {
     Some(resize(image, shrink(image.width()), shrink(image.height()), FilterType::Triangle))
 }
 
-/// Enlarges an alpha-cut image 2x with Lanczos3.
+/// Enlarges an image 2x with Lanczos3; the result is alpha-cut. Given an image that still has
+/// its soft edges, partly clear where a shape partly covers a pixel, the cut falls where the
+/// edge really runs, to a fraction of an original pixel.
 pub fn upscale_2x(image: &RgbaImage) -> RgbaImage {
     resize(image, image.width() * 2, image.height() * 2, FilterType::Lanczos3)
 }
 
-/// Resizes an alpha-cut image and applies the cut again, so the result is alpha-cut too.
+/// Resizes an image, alpha-cut or with soft edges, and applies the cut, so the result is alpha-cut.
 ///
 /// An opaque image is resampled as it is. One with a background is resampled premultiplied (the
 /// background counts as nothing rather than as black) and each pixel is divided by its resampled
@@ -91,8 +93,9 @@ fn resize(image: &RgbaImage, width: u32, height: u32, filter: FilterType) -> Rgb
     const SHIFT: u32 = 7;
     const CUTOFF: u32 = (ALPHA_CUTOFF as u32) << SHIFT;
     let premultiplied = Rgba16Image::from_fn(image.width(), image.height(), |x, y| {
-        // The alpha cut left every pixel either clear black or opaque, so this is premultiplied.
-        Rgba(image.get_pixel(x, y).0.map(|channel| u16::from(channel) << SHIFT))
+        let [red, green, blue, alpha] = image.get_pixel(x, y).0.map(u32::from);
+        let premultiply = |channel: u32| (((channel * alpha) << SHIFT) / 255) as u16;
+        Rgba([premultiply(red), premultiply(green), premultiply(blue), (alpha << SHIFT) as u16])
     });
     let resized = imageops::resize(&premultiplied, width, height, filter);
     RgbaImage::from_fn(width, height, |x, y| {

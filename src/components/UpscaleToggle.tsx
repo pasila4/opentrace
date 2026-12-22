@@ -21,7 +21,7 @@ export function UpscaleToggle({ checked, available, onCheckedChange }: UpscaleTo
         className={available ? undefined : 'text-muted-foreground'}
         tooltip={
           available
-            ? 'Enlarges the image to twice its size before tracing, which gives small or low-resolution logos smoother curves. The SVG keeps the original size.'
+            ? 'Enlarges the picture to twice its size before tracing. This gives smoother curves and straighter lines, most of all on small or blurry logos. The finished file keeps the original size. Switch it off if tracing feels slow.'
             : upscaleUnavailableNotice()
         }
       />

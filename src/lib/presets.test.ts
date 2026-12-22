@@ -74,14 +74,14 @@ describe('tuning', () => {
     expect(tuning).toEqual({ presetId: 'geometric', settings: presetSettings('geometric') })
   })
 
-  it('treats the 2x upscale like any other setting: off in every preset, cleared by a preset and by Reset', () => {
-    for (const { id } of PRESETS) expect(presetSettings(id).upscale).toBe(false)
+  it('treats the 2x upscale like any other setting: on in every preset, restored by a preset and by Reset', () => {
+    for (const { id } of PRESETS) expect(presetSettings(id).upscale).toBe(true)
 
-    const upscaled = tuningReducer(initialTuning(), { type: 'set', key: 'upscale', value: true })
-    expect(upscaled.settings.upscale).toBe(true)
-    expect(isModified(upscaled)).toBe(true)
-    expect(tuningReducer(upscaled, { type: 'reset' }).settings.upscale).toBe(false)
-    expect(tuningReducer(upscaled, { type: 'selectPreset', presetId: 'geometric' }).settings.upscale).toBe(false)
+    const plain = tuningReducer(initialTuning(), { type: 'set', key: 'upscale', value: false })
+    expect(plain.settings.upscale).toBe(false)
+    expect(isModified(plain)).toBe(true)
+    expect(tuningReducer(plain, { type: 'reset' }).settings.upscale).toBe(true)
+    expect(tuningReducer(plain, { type: 'selectPreset', presetId: 'geometric' }).settings.upscale).toBe(true)
   })
 
   it('leaves background removal alone: it belongs to no preset, so a preset and Reset keep it and it never counts as adjusted', () => {
@@ -113,7 +113,7 @@ describe('tuning', () => {
   it('keeps the very same settings object when a setting is set to the value it already has', () => {
     const tuning = initialTuning()
 
-    const same = tuningReducer(tuning, { type: 'set', key: 'upscale', value: false })
+    const same = tuningReducer(tuning, { type: 'set', key: 'upscale', value: true })
 
     expect(same.settings).toBe(tuning.settings)
     expect(same).toBe(tuning)

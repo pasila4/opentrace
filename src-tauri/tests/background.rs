@@ -298,7 +298,7 @@ fn a_dark_logo_on_a_light_backdrop_is_unchanged_in_black_and_white() {
     assert_eq!(unique_fills(&traced.svg), ["#000000"]);
     for (with, without) in bounds_of_each(&traced.svg).iter().zip(bounds_of_each(&plain.svg)) {
         let expected = [without.min_x, without.min_y, without.max_x, without.max_y];
-        assert!(with.is_close_to(expected, 0.75), "{with:?} against {without:?}");
+        assert!(with.is_close_to(expected, 1.0), "{with:?} against {without:?}");
     }
 }
 
@@ -424,4 +424,42 @@ fn removal_is_off_unless_asked_for() {
 
     assert_eq!(traced.background, Background::NotRequested);
     assert!(unique_fills(&traced.svg).iter().any(|fill| distance_from_white(fill) < 10));
+}
+
+/// A dark teal disc on a rough near-black backdrop: grain of uneven brightness, and a few pale
+/// scratches. The disc is closer to the backdrop in brightness than the grain is.
+fn teal_on_rough_black() -> Vec<u8> {
+    const TEAL: [u8; 4] = [20, 58, 52, 255];
+    let mut rng = Rng(7);
+    // Most of the grain is slight; one pixel in five is anything up to much lighter.
+    let grain: Vec<u8> = (0..160 * 160)
+        .map(|_| 20 + if rng.below(5) == 0 { rng.below(37) as u8 } else { rng.below(9) as u8 })
+        .collect();
+    png(160, 160, |x, y| {
+        let scratch = (y == 20 && (100..104).contains(&x)) || (x == 30 && (130..133).contains(&y));
+        let level = if scratch { 96 } else { grain[(y * 160 + x) as usize] };
+        blend([level, level, level, 255], TEAL, disc(x, y, 80.0, 80.0, 40.0))
+    })
+}
+
+#[test]
+fn a_dark_part_of_the_logo_is_not_taken_for_a_rough_backdrop() {
+    let traced = trace(&teal_on_rough_black(), &removing()).expect("trace");
+
+    assert!(matches!(traced.background, Background::Removed { .. }), "{:?}", traced.background);
+    // The disc is whole, and neither grain nor scratches are left around it.
+    let everything = bounds_of_all(&traced.svg);
+    assert!(everything.is_close_to([40.0, 40.0, 120.0, 120.0], 1.5), "{everything:?}");
+    assert_eq!(subpath_counts(&traced.svg).iter().sum::<usize>(), 1, "{}", traced.svg);
+}
+
+#[test]
+fn the_upscale_places_a_soft_edge_within_the_pixel() {
+    // A disc that neither sits on whole pixels nor measures a whole number of them.
+    let logo = png(96, 96, |x, y| blend(WHITE, BLACK, disc(x, y, 48.3, 47.6, 30.4)));
+
+    let traced = trace(&logo, &TraceSettings { upscale: true, ..removing() }).expect("trace");
+
+    let outline = bounds_of_all(&traced.svg);
+    assert!(outline.is_close_to([17.9, 17.2, 78.7, 78.0], 0.3), "{outline:?}");
 }

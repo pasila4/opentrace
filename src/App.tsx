@@ -84,15 +84,15 @@ export default function App() {
     if (traced.result.downscaled) toast.info(downscaleNotice(traced.result.image))
   }, [traced])
 
-  // A newly loaded image starts with the 2x upscale off, whatever the previous image used: it is
-  // loaded and traced once, without the upscale, and the switch follows when the image is there.
+  // A newly loaded image starts with the 2x upscale on, whatever the previous image used: it
+  // gives the smoothest outlines, and the backend leaves it out for an image too large for it.
   // Background removal stays on or off from one image to the next, but a tolerance chosen for
   // one image is not kept for another: the new image gets the tolerance measured from it.
   // An image that could not be loaded is reported by `error` and leaves the settings alone.
   const withPerImageDefaults = useCallback(
     async (load: (overrides: Partial<TraceSettings>) => Promise<boolean>) => {
-      if (await load({ upscale: false, backgroundTolerance: null })) {
-        setSetting('upscale', false)
+      if (await load({ upscale: true, backgroundTolerance: null })) {
+        setSetting('upscale', true)
         setSetting('backgroundTolerance', null)
       }
     },

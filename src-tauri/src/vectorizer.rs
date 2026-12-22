@@ -116,6 +116,9 @@ struct CachedRemoval {
 struct ClearedImage {
     /// Alpha-cut, and reduced if the original was too large.
     base: RgbaImage,
+    /// The cleared image with its soft edges, which the 2x copy is made from. `None` when the
+    /// image is too large for the upscale.
+    soft: Option<RgbaImage>,
     doubled: Option<RgbaImage>,
     color: [u8; 3],
     tolerance: u8,
@@ -239,9 +242,11 @@ impl LoadedImage {
         let background = self.remove_background(settings);
         let removal = self.removal.as_mut().filter(|_| matches!(background, Background::Removed { .. }));
         let removal_key = removal.as_ref().map(|removal| removal.key);
-        let (base, doubled) = match removal.and_then(|removal| removal.cleared.as_mut()) {
-            Some(cleared) => (&cleared.base, &mut cleared.doubled),
-            None => (self.base.as_ref().unwrap_or(&self.original), &mut self.doubled),
+        // The 2x copy is made from the pixels before the alpha cut, so that soft edges place
+        // the outline within a pixel. An image that can be upscaled was never reduced.
+        let (base, soft, doubled) = match removal.and_then(|removal| removal.cleared.as_mut()) {
+            Some(cleared) => (&cleared.base, cleared.soft.as_ref(), &mut cleared.doubled),
+            None => (self.base.as_ref().unwrap_or(&self.original), Some(&self.original), &mut self.doubled),
         };
         if base.pixels().all(|pixel| pixel[3] == 0) {
             return Err(match removal_key {
@@ -249,7 +254,14 @@ impl LoadedImage {
                 None => TraceError::FullyTransparent,
             });
         }
-        let config = settings.to_config();
+        let upscaled = settings.upscale && self.meta.can_upscale;
+        let mut config = settings.to_config();
+        if upscaled {
+            // Speckle size and simplify tolerance are in pixels of the original image, and the
+            // enlarged copy has two pixels for each of those.
+            config.filter_speckle *= 2;
+            config.simplify = config.simplify.map(|tolerance| tolerance * 2.0);
+        }
         let mut pipeline = config.build()?;
         if let Some(max_colors) = config.max_colors {
             // vtracer's own capped palette loses thin strokes that border a clear background.
@@ -265,7 +277,6 @@ impl LoadedImage {
         }
 
         let key = config.segment_key();
-        let upscaled = settings.upscale && self.meta.can_upscale;
         if self
             .segmentation
             .as_ref()
@@ -274,7 +285,7 @@ impl LoadedImage {
             })
         {
             let source = if upscaled {
-                doubled.get_or_insert_with(|| raster::upscale_2x(base))
+                doubled.get_or_insert_with(|| raster::upscale_2x(soft.unwrap_or(base)))
             } else {
                 base
             };
@@ -325,10 +336,14 @@ impl LoadedImage {
         };
         if self.removal.as_ref().is_none_or(|cached| cached.key != key) {
             // Removal works on the original's own pixels; any size reduction comes after it.
+            let can_upscale = self.meta.can_upscale;
             let cleared = background::remove(&self.original, key.enclosed, key.tolerance).map(|removed| {
-                let reduced = raster::fit_for_tracing(&removed.image);
+                let mut cut = removed.image.clone();
+                raster::cut_alpha(&mut cut);
+                let reduced = raster::fit_for_tracing(&cut);
                 ClearedImage {
-                    base: reduced.unwrap_or(removed.image),
+                    base: reduced.unwrap_or(cut),
+                    soft: can_upscale.then_some(removed.image),
                     doubled: None,
                     color: removed.color,
                     tolerance: removed.tolerance,

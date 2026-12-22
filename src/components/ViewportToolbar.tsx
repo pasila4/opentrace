@@ -30,30 +30,31 @@ const MODES: { value: ViewMode; label: string; hint: string; icon: ReactNode }[]
   {
     value: 'split',
     label: 'Split view',
-    hint: 'Split: original left of the divider, vector right',
+    hint: 'Split: your original picture on the left, the traced result on the right. Drag the line to compare them.',
     icon: <SquareSplitHorizontal aria-hidden />,
   },
   {
     value: 'side-by-side',
     label: 'Side-by-side view',
-    hint: 'Side by side: original and vector next to each other',
+    hint: 'Side by side: your original picture and the traced result next to each other',
     icon: <Columns2 aria-hidden />,
   },
-  { value: 'svg', label: 'SVG only view', hint: 'SVG only', icon: <Image aria-hidden /> },
+  { value: 'svg', label: 'SVG only view', hint: 'Result only: just the traced result, as it will be saved', icon: <Image aria-hidden /> },
   {
     value: 'outline',
     label: 'Outline view',
-    hint: 'Outline: path outlines without fills',
+    hint: 'Outline: only the edges of the shapes, without colour, to check how clean the lines are',
     icon: <Spline aria-hidden />,
   },
 ]
 
 const CHECKER_SWATCH = backgroundStyle({ kind: 'checkerboard', customColor: '' })
 
-const BACKGROUNDS: { value: BackgroundKind; label: string; icon: ReactNode }[] = [
+const BACKGROUNDS: { value: BackgroundKind; label: string; hint: string; icon: ReactNode }[] = [
   {
     value: 'checkerboard',
     label: 'Checkerboard background',
+    hint: 'Grey squares mark the see-through parts of the result. They are not saved in the file.',
     icon: (
       <span
         aria-hidden
@@ -62,9 +63,9 @@ const BACKGROUNDS: { value: BackgroundKind; label: string; icon: ReactNode }[] =
       />
     ),
   },
-  { value: 'dark', label: 'Dark background', icon: <Moon aria-hidden /> },
-  { value: 'light', label: 'Light background', icon: <Sun aria-hidden /> },
-  { value: 'custom', label: 'Custom colour background', icon: <Pipette aria-hidden /> },
+  { value: 'dark', label: 'Dark background', hint: 'Shows the result on a dark surface, to check light logos', icon: <Moon aria-hidden /> },
+  { value: 'light', label: 'Light background', hint: 'Shows the result on a white surface', icon: <Sun aria-hidden /> },
+  { value: 'custom', label: 'Custom colour background', hint: 'Shows the result on a colour you choose, such as your brand colour', icon: <Pipette aria-hidden /> },
 ]
 
 /** View mode, canvas background and zoom controls above the viewport. */
@@ -89,7 +90,7 @@ export function ViewportToolbar({ prefs, onPrefsChange, zoom, onFit, onActualSiz
                 {mode.icon}
               </ToggleGroupItem>
             </TooltipTrigger>
-            <TooltipContent>{mode.hint}</TooltipContent>
+            <TooltipContent className="max-w-64 leading-relaxed">{mode.hint}</TooltipContent>
           </Tooltip>
         ))}
       </ToggleGroup>
@@ -112,7 +113,7 @@ export function ViewportToolbar({ prefs, onPrefsChange, zoom, onFit, onActualSiz
                 {option.icon}
               </ToggleGroupItem>
             </TooltipTrigger>
-            <TooltipContent>{option.label}</TooltipContent>
+            <TooltipContent className="max-w-64 leading-relaxed">{option.hint}</TooltipContent>
           </Tooltip>
         ))}
       </ToggleGroup>
@@ -130,7 +131,7 @@ export function ViewportToolbar({ prefs, onPrefsChange, zoom, onFit, onActualSiz
             )}
           />
         </TooltipTrigger>
-        <TooltipContent>Choose the custom background colour</TooltipContent>
+        <TooltipContent>Choose the colour shown behind the result. It is only for viewing and is not saved.</TooltipContent>
       </Tooltip>
 
       <div className="ml-auto flex items-center gap-1">

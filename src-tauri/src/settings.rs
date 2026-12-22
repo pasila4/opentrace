@@ -36,13 +36,13 @@ pub struct TraceSettings {
     pub curve_fitting: CurveFitting,
     /// `None` leaves the palette uncapped; otherwise 2–16.
     pub max_colors: Option<usize>,
-    /// 0–16: shapes smaller than this many pixels across are dropped.
+    /// 0–16: shapes smaller than this many pixels of the original across are dropped.
     pub filter_speckle: usize,
     /// 1–8 significant bits per colour channel.
     pub color_precision: i32,
     /// 0–255 colour difference between gradient layers.
     pub layer_difference: i32,
-    /// `None` is off; otherwise a tolerance of 0.5–3 px.
+    /// `None` is off; otherwise a tolerance of 0.5–3 px of the original.
     pub simplify: Option<f64>,
     /// 1–8 decimal places in path coordinates.
     pub path_precision: u32,
@@ -75,7 +75,7 @@ impl Default for TraceSettings {
             filter_speckle: 4,
             color_precision: 6,
             layer_difference: 16,
-            simplify: None,
+            simplify: Some(0.7),
             path_precision: 2,
             corner_threshold: 60,
             segment_length: 4.0,

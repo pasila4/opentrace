@@ -263,7 +263,7 @@ describe.each(WAYS)('LiveTrace with $way', ({ load }) => {
   })
 })
 
-describe.each(WAYS)('the window loading $way with the 2x upscale switched off', ({ load }) => {
+describe.each(WAYS)('the window loading $way with the 2x upscale switched on', ({ load }) => {
   /** The settings state of the window and the effect that reports each new settings object. */
   function windowOn(live: LiveTrace) {
     let tuning: Tuning = initialTuning()
@@ -272,10 +272,10 @@ describe.each(WAYS)('the window loading $way with the 2x upscale switched off', 
       if (next.settings !== tuning.settings) live.update(next.settings)
       tuning = next
     }
-    /** What `App` does for a new image: load it without the upscale, then switch the toggle off. */
+    /** What `App` does for a new image: load it with the upscale, then switch the toggle on. */
     const loadImage = async () => {
-      if (await load(live, { ...tuning.settings, upscale: false })) {
-        dispatch({ type: 'set', key: 'upscale', value: false })
+      if (await load(live, { ...tuning.settings, upscale: true })) {
+        dispatch({ type: 'set', key: 'upscale', value: true })
       }
     }
     return { dispatch, loadImage, settings: () => tuning.settings }
@@ -295,14 +295,14 @@ describe.each(WAYS)('the window loading $way with the 2x upscale switched off', 
     await loading
     await wait()
 
-    expect(traces.slice(before).map((call) => call.settings.upscale)).toEqual([false])
-    expect(app.settings().upscale).toBe(false)
+    expect(traces.slice(before).map((call) => call.settings.upscale)).toEqual([true])
+    expect(app.settings().upscale).toBe(true)
   })
 
-  it('keeps the upscale on, and the error visible, when the load fails', async () => {
+  it('keeps the upscale off, and the error visible, when the load fails', async () => {
     const { live, loads, traces } = await opened()
     const app = windowOn(live)
-    app.dispatch({ type: 'set', key: 'upscale', value: true })
+    app.dispatch({ type: 'set', key: 'upscale', value: false })
     await wait()
     traces[1].resolve(resultWith(3))
     await settle()
@@ -313,7 +313,7 @@ describe.each(WAYS)('the window loading $way with the 2x upscale switched off', 
     await wait()
 
     expect(traces).toHaveLength(2)
-    expect(app.settings().upscale).toBe(true)
+    expect(app.settings().upscale).toBe(false)
     expect(live.getState()).toMatchObject({ traced: { imageId: 1 }, busy: false, error: NOT_AN_IMAGE })
   })
 })

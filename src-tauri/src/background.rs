@@ -1,14 +1,18 @@
 //! Background removal: finds the flat backdrop of an opaque image and clears it before a trace.
 //!
-//! The result is an alpha-cut image, every pixel either clear or opaque, which is what the rest
-//! of the raster work and the tracer already handle. Three things keep it accurate:
+//! The result is an image whose backdrop is clear and whose shapes are opaque. On the rim between
+//! the two, a pixel's alpha is the share of it the shape covers; cutting that alpha half-way gives
+//! the alpha-cut image the tracer handles. Five things keep it accurate:
 //!
 //! - only backdrop connected to the image border is cleared, unless enclosed areas are asked for;
 //! - the tolerance is measured from the image, so a clean file gets a tight match and a
 //!   compressed one a looser match;
+//! - a textured backdrop varies in brightness far more than in tint, so when the image shows the
+//!   two apart, a dark green part of a logo on a rough black backdrop is not taken for backdrop;
+//! - small faint islands left in the backdrop, such as scratches of its texture, are cleared;
 //! - the anti-aliased rim between a shape and the backdrop is unblended: each rim pixel is split
-//!   into its backdrop share and its shape share, the half-way point decides whether it stays,
-//!   and a pixel that stays takes the shape's own colour.
+//!   into its backdrop share and its shape share, and takes the shape's own colour. The share is
+//!   kept, so an enlarged copy can place the edge within the pixel instead of on its side.
 
 use std::collections::VecDeque;
 
@@ -23,6 +27,9 @@ const MIN_MEASURED_TOLERANCE: u8 = 4;
 const MAX_MEASURED_TOLERANCE: u8 = 40;
 /// Added on top of the measured spread of the backdrop.
 const TOLERANCE_MARGIN: u8 = 2;
+
+/// The backdrop's crowd of tints ends where a tint has fewer pixels than the peak divided by this.
+const TINT_SLIVER: usize = 500;
 
 /// Border pixels this close to the most common border colour count as the same backdrop.
 const BORDER_MATCH: u8 = 16;
@@ -39,6 +46,14 @@ const PLATEAU: u8 = 8;
 /// colour, as a squared distance, and still be a blend of the two.
 const OFF_LINE: i64 = 3 * 32 * 32;
 
+/// A measured tolerance of at least this is a textured backdrop, whose islands may be texture.
+const TEXTURE_TOLERANCE: u8 = 12;
+/// An island of a textured backdrop is texture when no pixel of it is further from the backdrop
+/// colour than this many times the tolerance.
+const SPECK_REACH: u16 = 3;
+/// The largest island that can be texture, as a share of the image: one pixel in this many.
+const SPECK_SHARE: usize = 1500;
+
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
 
 /// The depth of a pixel that [`depths`] did not reach.
@@ -48,12 +63,41 @@ type Rgb = [u8; 3];
 
 /// What removing the background of an image produced.
 pub struct Removed {
-    /// The image with its backdrop cleared: alpha-cut, the same size as the input.
+    /// The image with its backdrop cleared, the same size as the input. Alpha is 0 on the
+    /// backdrop, 255 inside a shape, and on the rim the share of the pixel the shape covers.
     pub image: RgbaImage,
     /// The backdrop colour that was found.
     pub color: Rgb,
     /// The tolerance that was used: the one asked for, or the measured one.
     pub tolerance: u8,
+}
+
+/// How far a colour may be from the backdrop colour and still be backdrop.
+#[derive(Debug, Clone, Copy)]
+struct Reach {
+    /// The largest difference in any one channel.
+    any: u8,
+    /// The largest difference in tint: what is left of the difference once the change in
+    /// brightness common to the three channels is taken out.
+    tint: u8,
+}
+
+impl Reach {
+    /// A reach with no separate limit on the tint.
+    fn plain(any: u8) -> Self {
+        Self { any, tint: u8::MAX }
+    }
+
+    fn takes(self, color: Rgb, backdrop: Rgb) -> bool {
+        distance(color, backdrop) <= self.any && (self.tint == u8::MAX || tint(color, backdrop) <= self.tint)
+    }
+
+    fn doubled(self) -> Self {
+        Self {
+            any: self.any.saturating_mul(2),
+            tint: if self.tint == u8::MAX { u8::MAX } else { self.tint.saturating_mul(2).min(u8::MAX - 1) },
+        }
+    }
 }
 
 /// Clears the flat backdrop of a fully opaque `image`.
@@ -65,16 +109,22 @@ pub fn remove(image: &RgbaImage, enclosed: bool, tolerance: Option<u8>) -> Optio
     let color = backdrop_color(image)?;
     // A chosen tolerance is exact. A measured one also takes in the fainter noise that
     // compression leaves right beside the shapes, up to twice its value.
-    let (tolerance, haze) = match tolerance {
-        Some(asked) => (asked.min(MAX_TOLERANCE), asked.min(MAX_TOLERANCE)),
+    let (reach, haze) = match tolerance {
+        Some(asked) => {
+            let reach = Reach::plain(asked.min(MAX_TOLERANCE));
+            (reach, reach)
+        }
         None => {
-            let measured = measured_tolerance(image, color);
-            (measured, measured.saturating_mul(2))
+            let reach = measured_reach(image, color);
+            (reach, reach.doubled())
         }
     };
-    let cleared = cleared_mask(image, color, tolerance, enclosed);
+    let mut cleared = cleared_mask(image, color, reach, enclosed);
+    if tolerance.is_none() && reach.any >= TEXTURE_TOLERANCE {
+        clear_specks(image, &mut cleared, color, reach);
+    }
     let image = unblend_rim(image, &cleared, color, haze);
-    Some(Removed { image, color, tolerance })
+    Some(Removed { image, color, tolerance: reach.any })
 }
 
 fn rgb(pixel: &[u8]) -> Rgb {
@@ -84,6 +134,14 @@ fn rgb(pixel: &[u8]) -> Rgb {
 /// The largest difference between two colours in any one channel.
 fn distance(a: Rgb, b: Rgb) -> u8 {
     a.iter().zip(b).map(|(a, b)| a.abs_diff(b)).max().unwrap_or(0)
+}
+
+/// How far the tint of `color` is from that of `backdrop`: the largest difference in a channel
+/// after the mean difference of the three, the change in brightness, is taken out.
+fn tint(color: Rgb, backdrop: Rgb) -> u8 {
+    let difference: [i32; 3] = std::array::from_fn(|c| i32::from(color[c]) - i32::from(backdrop[c]));
+    let brightness = difference.iter().sum::<i32>().div_euclid(3);
+    difference.iter().map(|d| (d - brightness).unsigned_abs()).max().unwrap_or(0).min(254) as u8
 }
 
 /// The colour of every pixel on the one-pixel frame around the image.
@@ -144,7 +202,11 @@ fn backdrop_color(image: &RgbaImage) -> Option<Rgb> {
 /// distance. The crowd ends at the first distance that few pixels have; a clean image has no
 /// crowd beyond zero. The border alone cannot tell: compression noise sits beside the shapes,
 /// not along the edge of the image.
-fn measured_tolerance(image: &RgbaImage, color: Rgb) -> u8 {
+///
+/// The tint gets a limit of its own the same way: among the pixels within the tolerance, counted
+/// by their tint, the backdrop's crowd is a peak that thins out fast, and what lies beyond it is
+/// something else, such as the dark part of a coloured logo on a rough dark backdrop.
+fn measured_reach(image: &RgbaImage, color: Rgb) -> Reach {
     let mut counts = [0usize; 256];
     for pixel in image.pixels() {
         counts[usize::from(distance(rgb(&pixel.0), color))] += 1;
@@ -155,15 +217,32 @@ fn measured_tolerance(image: &RgbaImage, color: Rgb) -> u8 {
         .take_while(|distance| counts[*distance] >= crowd)
         .last()
         .unwrap_or(0) as u8;
-    (spread + TOLERANCE_MARGIN).clamp(MIN_MEASURED_TOLERANCE, MAX_MEASURED_TOLERANCE)
+    let any = (spread + TOLERANCE_MARGIN).clamp(MIN_MEASURED_TOLERANCE, MAX_MEASURED_TOLERANCE);
+
+    let mut tints = [0usize; 256];
+    for pixel in image.pixels().filter(|pixel| distance(rgb(&pixel.0), color) <= any) {
+        tints[usize::from(tint(rgb(&pixel.0), color))] += 1;
+    }
+    // The backdrop's crowd peaks at or beside zero and thins out fast; it ends where a tint has
+    // only a sliver of the pixels the peak has.
+    let (peak_at, peak) = (0..=usize::from(any)).map(|at| (at, tints[at])).max_by_key(|(_, count)| *count).unwrap_or((0, 0));
+    let thin = (peak / TINT_SLIVER).max(crowd);
+    let end = (peak_at + 1..=usize::from(any)).find(|at| tints[*at] < thin);
+    if let Some(end) = end {
+        let tint = (end as u8 + TOLERANCE_MARGIN).max(MIN_MEASURED_TOLERANCE);
+        if tint < any {
+            return Reach { any, tint };
+        }
+    }
+    Reach::plain(any)
 }
 
 /// Marks the pixels to clear, row by row: backdrop-coloured pixels reachable from the border
 /// through their four neighbours, or every backdrop-coloured pixel when `enclosed` is set.
-fn cleared_mask(image: &RgbaImage, color: Rgb, tolerance: u8, enclosed: bool) -> Vec<bool> {
+fn cleared_mask(image: &RgbaImage, color: Rgb, reach: Reach, enclosed: bool) -> Vec<bool> {
     let (width, height) = (image.width() as usize, image.height() as usize);
     let raw = image.as_raw();
-    let matches = |index: usize| distance(rgb(&raw[index * 4..]), color) <= tolerance;
+    let matches = |index: usize| reach.takes(rgb(&raw[index * 4..]), color);
     if enclosed {
         return (0..width * height).map(matches).collect();
     }
@@ -199,6 +278,47 @@ fn cleared_mask(image: &RgbaImage, color: Rgb, tolerance: u8, enclosed: bool) ->
         }
     }
     cleared
+}
+
+/// Clears the small faint islands a textured backdrop leaves behind: scratches and grain that
+/// stand out from the backdrop by more than the tolerance. An island is texture when it is small
+/// and none of its pixels is far from the backdrop colour; a small part of the logo, such as the
+/// dot of an i, is as strong in colour as the rest of the logo and stays.
+fn clear_specks(image: &RgbaImage, cleared: &mut [bool], backdrop: Rgb, reach: Reach) {
+    let (width, height) = (image.width() as usize, image.height() as usize);
+    let raw = image.as_raw();
+    let largest = (width * height / SPECK_SHARE).max(16);
+    let faint = (u16::from(reach.any) * SPECK_REACH).min(255) as u8;
+    let tint_limit = if reach.tint == u8::MAX { u8::MAX } else { reach.doubled().tint };
+    let mut seen = cleared.to_vec();
+    let mut island = Vec::new();
+    for start in 0..seen.len() {
+        if seen[start] {
+            continue;
+        }
+        island.clear();
+        island.push(start);
+        seen[start] = true;
+        let mut texture = true;
+        let mut next = 0;
+        while let Some(&index) = island.get(next) {
+            next += 1;
+            let color = rgb(&raw[index * 4..]);
+            texture &= distance(color, backdrop) <= faint
+                && (tint_limit == u8::MAX || tint(color, backdrop) <= tint_limit);
+            for near in neighbours(index, width, height) {
+                if !seen[near] {
+                    seen[near] = true;
+                    island.push(near);
+                }
+            }
+        }
+        if texture && island.len() <= largest {
+            for &index in &island {
+                cleared[index] = true;
+            }
+        }
+    }
 }
 
 /// The indexes of the up to eight pixels around `index`.
@@ -247,7 +367,7 @@ fn depths(
     (depth, reached)
 }
 
-/// Builds the alpha-cut image: cleared pixels become clear, and the rim next to them is unblended.
+/// Builds the cleared image: cleared pixels become clear, and the rim next to them is unblended.
 ///
 /// Compression leaves a haze beside a shape, just outside the tolerance. Haze that touches the
 /// cleared area is cleared first: pixels within `haze` of the backdrop colour, no more than a
@@ -259,17 +379,16 @@ fn depths(
 /// the shape, away from the cleared area, until the colour stops changing or starts to fall back
 /// towards the backdrop, as it does on the far side of a thin stroke. How far the pixel sits
 /// between the backdrop colour and the shape's colour is the share of the pixel the shape covers.
-/// Under half, the pixel is backdrop and is cleared; from half up, it is the shape and takes the
-/// shape's colour. A pixel that is not a blend, such as one in a pale flat area, finds its own
+/// The pixel takes the shape's colour, with that share as its alpha. A pixel that is not a blend, such as one in a pale flat area, finds its own
 /// colour on the first step and is left as it is.
-fn unblend_rim(image: &RgbaImage, cleared: &[bool], backdrop: Rgb, haze: u8) -> RgbaImage {
+fn unblend_rim(image: &RgbaImage, cleared: &[bool], backdrop: Rgb, haze: Reach) -> RgbaImage {
     let (width, height) = (image.width() as usize, image.height() as usize);
     let raw = image.as_raw();
     let color_at = |index: usize| rgb(&raw[index * 4..]);
     let distance_from_backdrop = |index: usize| distance(color_at(index), backdrop);
 
     let mut cleared = cleared.to_vec();
-    let (_, hazy) = depths(&cleared, width, height, RIM_DEPTH, |index| distance_from_backdrop(index) <= haze);
+    let (_, hazy) = depths(&cleared, width, height, RIM_DEPTH, |index| haze.takes(color_at(index), backdrop));
     for index in hazy {
         cleared[index] = true;
     }
@@ -300,7 +419,7 @@ fn unblend_rim(image: &RgbaImage, cleared: &[bool], backdrop: Rgb, haze: u8) -> 
             }
         }
         let (own, shape) = (color_at(index), color_at(at));
-        if distance_from_backdrop(at) <= haze {
+        if haze.takes(color_at(at), backdrop) {
             // Backdrop-coloured, but part of the logo: there is nothing to unblend it from.
             continue;
         }
@@ -322,7 +441,9 @@ fn unblend_rim(image: &RgbaImage, cleared: &[bool], backdrop: Rgb, haze: u8) -> 
             continue;
         }
         let (x, y) = ((index % width) as u32, (index / width) as u32);
-        out.get_pixel_mut(x, y).0 = if along * 2 < whole { CLEAR } else { [shape[0], shape[1], shape[2], 255] };
+        // Half-way rounds up to the alpha cutoff, so a pixel the shape half covers stays.
+        let share = if along > 0 { ((along * 255 + whole / 2) / whole) as u8 } else { 0 };
+        out.get_pixel_mut(x, y).0 = if share == 0 { CLEAR } else { [shape[0], shape[1], shape[2], share] };
     }
     out
 }

@@ -13,6 +13,7 @@ import type { TraceTuning } from '@/hooks/useTraceSettings'
 import {
   ADVANCED_CONTROLS,
   controlApplies,
+  controlHelpPoints,
   formatControlValue,
   MAIN_CONTROLS,
   type ChoiceControl,
@@ -46,7 +47,11 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
     <aside className="flex h-full w-72 shrink-0 flex-col border-l bg-background" aria-label="Trace settings">
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 [scrollbar-gutter:stable]">
         <section className="space-y-2">
-          <HelpLabel label="Preset" tooltip="A starting point for the kind of image you are tracing. Choosing one sets every control below except background removal." />
+          <HelpLabel
+            label="Preset"
+            tooltip="A preset is a ready-made recipe. Pick the one that matches your picture and the app sets all the controls below for you, except background removal. You can still fine-tune them afterwards."
+            points={PRESETS.map(({ label, help }) => ({ term: label, text: help }))}
+          />
           <Select
             value={tuning.presetId}
             onValueChange={(value) => {
@@ -87,7 +92,7 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
               </CollapsibleTrigger>
             </TooltipTrigger>
             <TooltipContent side="left" className="max-w-64">
-              Fine-tuning for how outlines are turned into curves. The defaults suit most logos.
+              Extra fine-tuning for how the outlines of shapes are turned into curves. Most people never need to change these.
             </TooltipContent>
           </Tooltip>
           <CollapsibleContent className="space-y-4 pt-3">
@@ -113,7 +118,7 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
                 {busy ? 'Tracing…' : 'Retrace'}
               </Button>
             </TooltipTrigger>
-            <TooltipContent className="max-w-64">Trace the image again from scratch with these settings.</TooltipContent>
+            <TooltipContent className="max-w-64">Convert the picture again from the beginning with the settings shown above.</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -122,7 +127,7 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
                 Reset
               </Button>
             </TooltipTrigger>
-            <TooltipContent className="max-w-64">Put the preset's controls back to its defaults and clear the palette edits. Background removal stays as it is.</TooltipContent>
+            <TooltipContent className="max-w-64">Undo your changes: every control goes back to what the chosen preset started with, and your colour changes in the palette are cleared. Background removal stays as it is.</TooltipContent>
           </Tooltip>
         </div>
         <span className="sr-only" role="status">
@@ -145,7 +150,7 @@ function ChoiceRow({ control, tuning }: { control: ChoiceControl; tuning: TraceT
   const options: ChoiceControl['options'] = control.options
   return (
     <div className="space-y-2">
-      <HelpLabel label={control.label} tooltip={control.tooltip} />
+      <HelpLabel label={control.label} tooltip={control.tooltip} points={controlHelpPoints(control)} />
       <ToggleGroup
         type="single"
         variant="outline"
@@ -193,7 +198,7 @@ function RangeRow({ control, tuning }: { control: RangeControl; tuning: TraceTun
   return (
     <div className={cn('space-y-2', !applies && 'opacity-50')}>
       <div className="flex items-center gap-2">
-        <HelpLabel label={control.label} tooltip={control.tooltip} />
+        <HelpLabel label={control.label} tooltip={control.tooltip} points={controlHelpPoints(control)} tip={control.tip} />
         <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
           {applies ? formatControlValue(control, value) : control.appliesWhen?.hint}
         </span>
