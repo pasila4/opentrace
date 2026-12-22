@@ -87,6 +87,27 @@ impl LoadedImage {
         let original = image::load_from_memory(bytes)
             .map_err(|error| TraceError::Undecodable(error.to_string()))?
             .to_rgba8();
+        Ok(Self::from_pixels(original, bytes.len() as u64))
+    }
+
+    /// Takes over `width` x `height` RGBA pixels that never were a file, such as an image pasted
+    /// from the clipboard. The reported file size is what the image would take as a PNG.
+    pub fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Result<Self, TraceError> {
+        let bytes = rgba.len();
+        let expected = u64::from(width) * u64::from(height) * 4;
+        let original = (expected > 0 && bytes as u64 == expected)
+            .then(|| RgbaImage::from_raw(width, height, rgba))
+            .flatten()
+            .ok_or_else(|| {
+                TraceError::Undecodable(format!("{bytes} bytes of pixel data for a {width} x {height} image"))
+            })?;
+        let mut loaded = Self::from_pixels(original, 0);
+        loaded.meta.file_size = loaded.original_png()?.len() as u64;
+        Ok(loaded)
+    }
+
+    /// Prepares decoded pixels for tracing. `file_size` is the size of the file they came from.
+    fn from_pixels(original: RgbaImage, file_size: u64) -> Self {
         let (width, height) = original.dimensions();
         let has_transparency = raster::has_transparency(&original);
         let cut = has_transparency.then(|| {
@@ -96,7 +117,7 @@ impl LoadedImage {
         });
         let reduced = raster::fit_for_tracing(cut.as_ref().unwrap_or(&original));
         let downscaled = reduced.is_some();
-        Ok(Self {
+        Self {
             original,
             base: reduced.or(cut),
             downscaled,
@@ -104,12 +125,12 @@ impl LoadedImage {
             meta: ImageMeta {
                 width,
                 height,
-                file_size: bytes.len() as u64,
+                file_size,
                 has_transparency,
                 can_upscale: raster::can_upscale(width, height),
             },
             segmentation: None,
-        })
+        }
     }
 
     /// Reads and decodes an image file, rejecting unsupported extensions before touching the disk.

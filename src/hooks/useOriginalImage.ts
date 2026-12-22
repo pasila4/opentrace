@@ -9,9 +9,8 @@ interface Loaded {
 }
 
 /**
- * An object URL for the original of the image the backend currently holds, or `null` until it
- * has arrived. `imageId` names that image: change it whenever a different image is loaded and
- * the original is fetched again.
+ * An object URL for the original of image `imageId`, or `null` until it has arrived. Change
+ * `imageId` whenever a different image is loaded and the original is fetched again.
  */
 export function useOriginalImage(imageId: number | null): string | null {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -20,9 +19,10 @@ export function useOriginalImage(imageId: number | null): string | null {
   useEffect(() => {
     if (imageId === null) return
     let stale = false
-    originalImage()
+    originalImage(imageId)
       .then((blob) => {
-        if (stale) return
+        // No blob: a newer image is already loaded, and its own trace will ask again.
+        if (stale || blob === null) return
         if (currentUrl.current !== null) URL.revokeObjectURL(currentUrl.current)
         const url = URL.createObjectURL(blob)
         currentUrl.current = url
