@@ -60,8 +60,8 @@ pub struct TraceSettings {
     /// Also clear backdrop-coloured areas the shapes surround, such as the inside of an "O".
     /// Only used when `remove_background` is on.
     pub remove_enclosed: bool,
-    /// `None` measures the tolerance from the image; otherwise 0–64, the largest difference in
-    /// any colour channel (of 255) that still counts as backdrop.
+    /// `None` measures the tolerance from the image, between 4 and 40; otherwise 0–64, the
+    /// largest difference in any colour channel (of 255) that still counts as backdrop.
     pub background_tolerance: Option<u8>,
 }
 

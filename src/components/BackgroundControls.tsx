@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react'
-
 import { HelpLabel } from '@/components/HelpLabel'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
@@ -25,11 +23,8 @@ const MAX_TOLERANCE = 64
 /** Background removal: the switch, and while it is on, the enclosed-areas switch and the tolerance. */
 export function BackgroundControls({ settings, outcome, onChange }: BackgroundControlsProps) {
   const chosen = settings.backgroundTolerance
-  // The tolerance the last removal used. Until the user chooses one, the slider stands there.
-  const [used, setUsed] = useState<number | null>(null)
-  useEffect(() => {
-    if (outcome?.status === 'removed') setUsed(outcome.tolerance)
-  }, [outcome])
+  // The tolerance the removal on screen used. Until the user chooses one, the slider stands there.
+  const used = outcome?.status === 'removed' ? outcome.tolerance : null
 
   return (
     <div className="space-y-4">
@@ -71,7 +66,7 @@ export function BackgroundControls({ settings, outcome, onChange }: BackgroundCo
             <div className="flex items-center gap-2">
               <HelpLabel
                 label={TOLERANCE_LABEL}
-                tooltip="How far a colour may be from the backdrop and still be removed. It is measured from the image. Raise it if specks of backdrop remain; lower it if pale parts of the logo disappear."
+                tooltip="How far a colour may be from the backdrop and still be removed. It is measured from the image, which also takes in faint compression noise beside the logo; a value you choose is exact. Raise it if specks of backdrop remain; lower it if pale parts of the logo disappear."
               />
               <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
                 {chosen ?? (used === null ? 'Auto' : `${used} (auto)`)}

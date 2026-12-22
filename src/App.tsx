@@ -89,7 +89,7 @@ export default function App() {
   // Background removal stays on or off from one image to the next, but a tolerance chosen for
   // one image is not kept for another: the new image gets the tolerance measured from it.
   // An image that could not be loaded is reported by `error` and leaves the settings alone.
-  const withoutUpscale = useCallback(
+  const withPerImageDefaults = useCallback(
     async (load: (overrides: Partial<TraceSettings>) => Promise<boolean>) => {
       if (await load({ upscale: false, backgroundTolerance: null })) {
         setSetting('upscale', false)
@@ -99,8 +99,8 @@ export default function App() {
     [setSetting],
   )
   const openPath = useCallback(
-    (path: string) => void withoutUpscale((overrides) => open(path, overrides)),
-    [open, withoutUpscale],
+    (path: string) => void withPerImageDefaults((overrides) => open(path, overrides)),
+    [open, withPerImageDefaults],
   )
 
   const chooseImage = useCallback(async () => {
@@ -114,7 +114,7 @@ export default function App() {
 
   const hovering = useFileDrop(openPath)
   // Cmd/Ctrl+V loads the clipboard image; a clipboard without one is reported like any failed open.
-  usePasteImage(() => void withoutUpscale(paste))
+  usePasteImage(() => void withPerImageDefaults(paste))
 
   return (
     <TooltipProvider delayDuration={300}>

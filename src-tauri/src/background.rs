@@ -25,7 +25,7 @@ const MAX_MEASURED_TOLERANCE: u8 = 40;
 const TOLERANCE_MARGIN: u8 = 2;
 
 /// Border pixels this close to the most common border colour count as the same backdrop.
-const BORDER_MATCH: u8 = 32;
+const BORDER_MATCH: u8 = 16;
 /// The backdrop must cover at least this share of the border, in percent.
 const BORDER_SHARE_PERCENT: usize = 60;
 
@@ -37,6 +37,9 @@ const WALK_STEPS: u8 = 4;
 const PLATEAU: u8 = 8;
 
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
+
+/// The depth of a pixel that [`depths`] did not reach.
+const FAR: u8 = u8::MAX;
 
 type Rgb = [u8; 3];
 
@@ -54,15 +57,20 @@ pub struct Removed {
 ///
 /// `enclosed` also clears backdrop-coloured areas the shapes surround. `tolerance` is the largest
 /// difference in any colour channel that still counts as backdrop; `None` measures it from the
-/// image. Returns `None` when the border has no dominant colour, so there is no flat backdrop.
+/// image, between 4 and 40. Returns `None` when the border has no dominant colour, so there is no flat backdrop.
 pub fn remove(image: &RgbaImage, enclosed: bool, tolerance: Option<u8>) -> Option<Removed> {
     let color = backdrop_color(image)?;
-    let tolerance = match tolerance {
-        Some(asked) => asked.min(MAX_TOLERANCE),
-        None => measured_tolerance(image, color),
+    // A chosen tolerance is exact. A measured one also takes in the fainter noise that
+    // compression leaves right beside the shapes, up to twice its value.
+    let (tolerance, haze) = match tolerance {
+        Some(asked) => (asked.min(MAX_TOLERANCE), asked.min(MAX_TOLERANCE)),
+        None => {
+            let measured = measured_tolerance(image, color);
+            (measured, measured.saturating_mul(2))
+        }
     };
     let cleared = cleared_mask(image, color, tolerance, enclosed);
-    let image = unblend_rim(image, &cleared, color, tolerance);
+    let image = unblend_rim(image, &cleared, color, haze);
     Some(Removed { image, color, tolerance })
 }
 
@@ -236,13 +244,11 @@ fn depths(
     (depth, reached)
 }
 
-const FAR: u8 = u8::MAX;
-
 /// Builds the alpha-cut image: cleared pixels become clear, and the rim next to them is unblended.
 ///
 /// Compression leaves a haze beside a shape, just outside the tolerance. Haze that touches the
-/// cleared area is cleared first: pixels within twice the tolerance of the backdrop colour, no
-/// more than a few steps from the cleared area. Backdrop-coloured parts of the logo do not touch
+/// cleared area is cleared first: pixels within `haze` of the backdrop colour, no more than a
+/// few steps from the cleared area. Backdrop-coloured parts of the logo do not touch
 /// the cleared area, so they are not haze.
 ///
 /// What borders the cleared area after that is the rim. A rim pixel is a blend of the backdrop
@@ -253,15 +259,14 @@ const FAR: u8 = u8::MAX;
 /// Under half, the pixel is backdrop and is cleared; from half up, it is the shape and takes the
 /// shape's colour. A pixel that is not a blend, such as one in a pale flat area, finds its own
 /// colour on the first step and is left as it is.
-fn unblend_rim(image: &RgbaImage, cleared: &[bool], backdrop: Rgb, tolerance: u8) -> RgbaImage {
+fn unblend_rim(image: &RgbaImage, cleared: &[bool], backdrop: Rgb, haze: u8) -> RgbaImage {
     let (width, height) = (image.width() as usize, image.height() as usize);
     let raw = image.as_raw();
     let color_at = |index: usize| rgb(&raw[index * 4..]);
-    let far_from_backdrop = |index: usize| distance(color_at(index), backdrop);
+    let distance_from_backdrop = |index: usize| distance(color_at(index), backdrop);
 
-    let haze = tolerance.saturating_mul(2);
     let mut cleared = cleared.to_vec();
-    let (_, hazy) = depths(&cleared, width, height, RIM_DEPTH, |index| far_from_backdrop(index) <= haze);
+    let (_, hazy) = depths(&cleared, width, height, RIM_DEPTH, |index| distance_from_backdrop(index) <= haze);
     for index in hazy {
         cleared[index] = true;
     }
@@ -282,7 +287,7 @@ fn unblend_rim(image: &RgbaImage, cleared: &[bool], backdrop: Rgb, tolerance: u8
                 .filter(|near| depth[*near] == depth[at] + 1)
                 .min_by_key(|near| distance(color_at(*near), color_at(at)));
             let Some(next) = deeper else { break };
-            if u16::from(far_from_backdrop(next)) + u16::from(PLATEAU) < u16::from(far_from_backdrop(at)) {
+            if u16::from(distance_from_backdrop(next)) + u16::from(PLATEAU) < u16::from(distance_from_backdrop(at)) {
                 break;
             }
             let settled = distance(color_at(next), color_at(at)) <= PLATEAU;
@@ -292,7 +297,7 @@ fn unblend_rim(image: &RgbaImage, cleared: &[bool], backdrop: Rgb, tolerance: u8
             }
         }
         let (own, shape) = (color_at(index), color_at(at));
-        if far_from_backdrop(at) <= haze {
+        if distance_from_backdrop(at) <= haze {
             // Backdrop-coloured, but part of the logo: there is nothing to unblend it from.
             continue;
         }
