@@ -1,7 +1,8 @@
 import { FolderOpen } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
 
+import { ControlPanel } from '@/components/ControlPanel'
 import { DropZone } from '@/components/DropZone'
 import { PreviewCanvas } from '@/components/PreviewCanvas'
 import { StatusBar } from '@/components/StatusBar'
@@ -9,51 +10,28 @@ import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useFileDrop } from '@/hooks/useFileDrop'
-import { errorMessage, loadImage, pickImage, traceImage, type TraceResult } from '@/lib/api'
-import { fileName } from '@/lib/files'
-import { CANVA_LOGO_SETTINGS } from '@/lib/settings'
-
-interface Traced {
-  name: string
-  result: TraceResult
-}
+import { useLiveTrace } from '@/hooks/useLiveTrace'
+import { useTraceSettings } from '@/hooks/useTraceSettings'
+import { errorMessage, pickImage } from '@/lib/api'
 
 export default function App() {
-  const [traced, setTraced] = useState<Traced | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // Only the most recent request may change what is on screen.
-  const latestRequest = useRef(0)
+  const tuning = useTraceSettings()
+  const { traced, busy, error, open: openPath, retrace } = useLiveTrace(tuning.settings)
 
-  const openPath = useCallback(async (path: string) => {
-    const request = ++latestRequest.current
-    setBusy(true)
-    setError(null)
-    try {
-      await loadImage(path)
-      const result = await traceImage(CANVA_LOGO_SETTINGS)
-      if (request !== latestRequest.current) return
-      setTraced({ name: fileName(path), result })
-    } catch (reason) {
-      if (request !== latestRequest.current) return
-      const message = errorMessage(reason)
-      setError(message)
-      toast.error(message)
-    } finally {
-      if (request === latestRequest.current) setBusy(false)
-    }
-  }, [])
+  useEffect(() => {
+    if (error !== null) toast.error(error)
+  }, [error])
 
   const chooseImage = useCallback(async () => {
     try {
       const path = await pickImage()
-      if (path !== null) await openPath(path)
+      if (path !== null) openPath(path)
     } catch (reason) {
       toast.error(errorMessage(reason))
     }
   }, [openPath])
 
-  const hovering = useFileDrop((path) => void openPath(path))
+  const hovering = useFileDrop(openPath)
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -68,7 +46,6 @@ export default function App() {
                 size="sm"
                 className="ml-auto"
                 onClick={() => void chooseImage()}
-                disabled={busy}
               >
                 <FolderOpen aria-hidden />
                 Open image
@@ -78,18 +55,28 @@ export default function App() {
           </Tooltip>
         </header>
 
-        <main className="min-h-0 flex-1">
-          {traced === null ? (
-            <DropZone hovering={hovering} busy={busy} error={error} onChoose={() => void chooseImage()} />
-          ) : (
-            <PreviewCanvas
-              svg={traced.result.svg}
-              label={`Vector trace of ${traced.name}`}
-              busy={busy}
-              hovering={hovering}
-            />
-          )}
-        </main>
+        <div className="flex min-h-0 flex-1">
+          <main className="min-h-0 min-w-0 flex-1">
+            {traced === null ? (
+              <DropZone hovering={hovering} busy={busy} error={error} onChoose={() => void chooseImage()} />
+            ) : (
+              <PreviewCanvas
+                svg={traced.result.svg}
+                label={`Vector trace of ${traced.name}`}
+                busy={busy}
+                hovering={hovering}
+              />
+            )}
+          </main>
+          <ControlPanel
+            tuning={tuning}
+            busy={busy}
+            error={traced === null ? null : error}
+            canRetrace={traced !== null}
+            onRetrace={retrace}
+            onReset={tuning.reset}
+          />
+        </div>
 
         {traced !== null && <StatusBar name={traced.name} result={traced.result} />}
       </div>
