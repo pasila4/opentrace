@@ -57,3 +57,13 @@ pub async fn trace(settings: TraceSettings, app: AppHandle) -> Result<TraceOutpu
     .await
     .map_err(|error| error.to_string())?
 }
+
+/// Writes the SVG text `contents` to `path`, the location the user chose in the save dialog.
+#[tauri::command]
+pub async fn save_file(path: PathBuf, contents: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::export::save_svg(&path, &contents).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
