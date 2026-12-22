@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TraceResult } from '@/lib/api'
 import { svgFileName } from '@/lib/export'
 import { LiveTrace, type TraceBackend } from '@/lib/liveTrace'
+import { allEdits, NO_EDITS, reducePaletteEdits, type PaletteEditState } from '@/lib/paletteEdits'
 import { CANVA_LOGO_SETTINGS } from '@/lib/settings'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
@@ -162,5 +163,61 @@ describe('LiveTrace paste', () => {
 
     await expect(withImage).resolves.toBe(true)
     await expect(withText).resolves.toBe(false)
+  })
+
+  describe('palette edits', () => {
+    const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="8" height="8">
+<path d="M0,0Z" fill="#DC2828"/>
+<path d="M1,0Z" fill="#FFFFFF"/>
+</svg>
+`
+    const logoTrace: TraceResult = { ...resultWith(2), svg: LOGO }
+
+    /** Reports the trace on screen to the edit list, as `usePaletteEdits` does for the app. */
+    function reportTrace(edits: PaletteEditState, live: LiveTrace): PaletteEditState {
+      const traced = live.getState().traced
+      if (traced === null) return edits
+      return reducePaletteEdits(edits, { type: 'traced', imageId: traced.imageId, svg: traced.result.svg })
+    }
+
+    async function openAndRecolor(live: LiveTrace, traces: ((result: TraceResult) => void)[]) {
+      live.open('/logos/mark.png', CANVA_LOGO_SETTINGS)
+      await settle()
+      traces[0](logoTrace)
+      await settle()
+      return reducePaletteEdits(reportTrace(NO_EDITS, live), {
+        type: 'apply',
+        edit: { kind: 'recolor', from: '#DC2828', to: '#00AA55' },
+      })
+    }
+
+    it('are forgotten when an image is pasted, even one that traces to the same SVG', async () => {
+      const { backend, traces } = fakeBackend()
+      const live = new LiveTrace(backend)
+      let edits = await openAndRecolor(live, traces)
+      expect(allEdits(edits)).toHaveLength(1)
+
+      live.paste(CANVA_LOGO_SETTINGS)
+      await settle()
+      traces[1](logoTrace)
+      await settle()
+      edits = reportTrace(edits, live)
+
+      expect(allEdits(edits)).toEqual([])
+      expect(edits.lastReplay).toBeNull()
+    })
+
+    it('are kept when the clipboard holds no image', async () => {
+      const { backend, traces, copyText } = fakeBackend()
+      const live = new LiveTrace(backend)
+      let edits = await openAndRecolor(live, traces)
+      copyText()
+
+      live.paste(CANVA_LOGO_SETTINGS)
+      await settle()
+      edits = reportTrace(edits, live)
+
+      expect(allEdits(edits)).toEqual([{ kind: 'recolor', from: '#DC2828', to: '#00AA55' }])
+    })
   })
 })
