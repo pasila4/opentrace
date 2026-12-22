@@ -141,3 +141,30 @@ fn switching_the_upscale_on_and_off_retraces_the_loaded_image() {
     assert_ne!(doubled.svg, plain.svg);
     assert_eq!(plain_again.svg, plain.svg);
 }
+
+#[test]
+fn the_original_shown_beside_the_vector_is_untouched_by_trace_preparation() {
+    // Faint, half-opaque and solid pixels: the alpha cut would change the first two.
+    let pixel = |x: u32, _: u32| -> [u8; 4] {
+        match x % 3 {
+            0 => [200, 30, 30, 90],
+            1 => [30, 60, 200, 128],
+            _ => [20, 160, 60, 255],
+        }
+    };
+    let shown = |loaded: &LoadedImage| {
+        image::load_from_memory(&loaded.original_png().expect("encode")).expect("png").to_rgba8()
+    };
+
+    let mut small = LoadedImage::decode(&png(48, 32, pixel)).expect("decode");
+    small.trace(&upscaled(), &vtracer::CancelToken::new()).expect("trace");
+    let large = LoadedImage::decode(&png(4100, 8, pixel)).expect("decode");
+
+    for (loaded, size) in [(&small, (48, 32)), (&large, (4100, 8))] {
+        let original = shown(loaded);
+        assert_eq!(original.dimensions(), size);
+        for (x, y, shown_pixel) in original.enumerate_pixels() {
+            assert_eq!(shown_pixel.0, pixel(x, y), "pixel at {x},{y}");
+        }
+    }
+}

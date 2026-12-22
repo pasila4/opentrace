@@ -1,0 +1,164 @@
+name: Release
+
+# Pushing a version tag (for example v0.1.0) builds the installers for macOS
+# and Windows and attaches them to a GitHub release for that tag.
+#
+# The release is created as a draft, each build uploads its installers to it,
+# and it is published only when every build has succeeded.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  create-release:
+    name: Create draft release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.release.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag matches the app version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match version $version in src-tauri/tauri.conf.json"
+            exit 1
+          fi
+
+      - name: Create the draft release (or reuse it on a re-run)
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" \
+              --draft \
+              --verify-tag \
+              --title "OpenTrace $TAG" \
+              --notes-file .github/release-notes.md
+          fi
+          echo "release_id=$(gh release view "$TAG" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: create-release
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS Apple Silicon
+            platform: macos-latest
+            args: --target aarch64-apple-darwin
+          - name: macOS Intel
+            platform: macos-latest
+            args: --target x86_64-apple-darwin
+          - name: Windows
+            platform: windows-latest
+            args: ''
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          # Both macOS targets are installed so the Intel build can be
+          # cross-compiled on the Apple Silicon runner.
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+          key: ${{ matrix.args }}
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # macOS signing.
+      #
+      # With no secrets set, nothing is exported here and the build uses the
+      # ad-hoc identity ("-") from bundle.macOS.signingIdentity in
+      # src-tauri/tauri.conf.json: the app is signed ad hoc and not notarised.
+      #
+      # To sign with a Developer ID certificate and notarise, add these
+      # repository secrets. No change to this file is needed.
+      #   APPLE_CERTIFICATE           base64 of the exported .p12 certificate
+      #   APPLE_CERTIFICATE_PASSWORD  password of the .p12 file
+      #   APPLE_SIGNING_IDENTITY      "Developer ID Application: Name (TEAMID)"
+      #   APPLE_ID                    Apple ID used for notarisation
+      #   APPLE_PASSWORD              app-specific password for that Apple ID
+      #   APPLE_TEAM_ID               Apple developer team ID
+      #
+      # Only secrets that are set are exported. An empty variable would be
+      # read by the Tauri bundler as a real (and invalid) value.
+      - name: Configure macOS signing
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          exported=0
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              {
+                echo "$name<<__OPENTRACE_EOF__"
+                echo "$value"
+                echo "__OPENTRACE_EOF__"
+              } >> "$GITHUB_ENV"
+              exported=$((exported + 1))
+            fi
+          done
+          if [ "$exported" -eq 0 ]; then
+            echo "No Apple secrets set: building with an ad-hoc signature, not notarised."
+          else
+            echo "$exported Apple secret(s) set: building with the supplied signing configuration."
+          fi
+
+      # Windows installers are not code signed.
+      - name: Build and upload installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          args: ${{ matrix.args }}
+          # The app has no auto-update, so no updater manifest is uploaded.
+          includeUpdaterJson: false
+
+  publish-release:
+    name: Publish release
+    needs: [create-release, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release edit "$TAG" --draft=false

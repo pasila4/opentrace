@@ -37,6 +37,15 @@ export function traceImage(settings: TraceSettings): Promise<TraceResult> {
   return invoke<TraceResult>('trace', { settings })
 }
 
+/**
+ * The loaded image as the tracer sees it, as a PNG. It comes straight from backend state, so it
+ * works the same for an image that never had a file path.
+ */
+export async function originalImage(): Promise<Blob> {
+  const bytes = await invoke<ArrayBuffer>('original_image')
+  return new Blob([bytes], { type: 'image/png' })
+}
+
 /** Opens the native file picker. Resolves to `null` when the user cancels. */
 export function pickImage(): Promise<string | null> {
   return open({

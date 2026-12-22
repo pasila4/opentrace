@@ -7,11 +7,12 @@
 use std::path::Path;
 use std::time::Instant;
 
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+use image::{ExtendedColorType, ImageEncoder, RgbaImage};
 use serde::Serialize;
 use vtracer::compose::Compositing;
 use vtracer::optimize::{CleanupPass, OptimizerPass, QuantizePass};
 use vtracer::svg::SvgWriter;
-use image::RgbaImage;
 use vtracer::{CancelToken, SegmentKey, Segmentation};
 
 use crate::cleaner::{self, SvgStats};
@@ -60,8 +61,11 @@ pub struct TraceStats {
 
 /// A decoded image kept between traces.
 pub struct LoadedImage {
-    /// The image after the alpha cut, reduced if the original was too large to trace as it is.
-    base: RgbaImage,
+    /// The pixels exactly as decoded. Never altered: this is what the viewport shows.
+    original: RgbaImage,
+    /// The image to trace: alpha-cut, and reduced if the original was too large. `None` when
+    /// that is the original itself, an opaque image of a traceable size.
+    base: Option<RgbaImage>,
     downscaled: bool,
     /// The 2x copy, made the first time the upscale is switched on.
     doubled: Option<RgbaImage>,
@@ -80,16 +84,21 @@ struct CachedSegmentation {
 impl LoadedImage {
     /// Decodes PNG, JPEG or WebP bytes.
     pub fn decode(bytes: &[u8]) -> Result<Self, TraceError> {
-        let mut base = image::load_from_memory(bytes)
+        let original = image::load_from_memory(bytes)
             .map_err(|error| TraceError::Undecodable(error.to_string()))?
             .to_rgba8();
-        let (width, height) = base.dimensions();
-        let has_transparency = raster::has_transparency(&base);
-        raster::cut_alpha(&mut base);
-        let reduced = raster::fit_for_tracing(&base);
+        let (width, height) = original.dimensions();
+        let has_transparency = raster::has_transparency(&original);
+        let cut = has_transparency.then(|| {
+            let mut cut = original.clone();
+            raster::cut_alpha(&mut cut);
+            cut
+        });
+        let reduced = raster::fit_for_tracing(cut.as_ref().unwrap_or(&original));
         let downscaled = reduced.is_some();
         Ok(Self {
-            base: reduced.unwrap_or(base),
+            original,
+            base: reduced.or(cut),
             downscaled,
             doubled: None,
             meta: ImageMeta {
@@ -125,6 +134,23 @@ impl LoadedImage {
         &self.meta
     }
 
+    /// The decoded pixels as a PNG, for the viewport to show beside the vector. Encoding what
+    /// was decoded, rather than passing the file through, works for images that never had a
+    /// file. These are the original's pixels at the original's size: the alpha cut and any
+    /// resizing done for tracing do not show here.
+    pub fn original_png(&self) -> Result<Vec<u8>, TraceError> {
+        let mut png = Vec::new();
+        PngEncoder::new_with_quality(&mut png, CompressionType::Fast, FilterType::Adaptive)
+            .write_image(
+                self.original.as_raw(),
+                self.meta.width,
+                self.meta.height,
+                ExtendedColorType::Rgba8,
+            )
+            .map_err(|error| TraceError::Unreadable(error.to_string()))?;
+        Ok(png)
+    }
+
     /// Traces the image with `settings`. A tripped `cancel` token ends the trace with
     /// [`TraceError::Cancelled`] and leaves the image usable.
     pub fn trace(
@@ -133,7 +159,8 @@ impl LoadedImage {
         cancel: &CancelToken,
     ) -> Result<TraceOutput, TraceError> {
         let started = Instant::now();
-        if self.base.pixels().all(|pixel| pixel[3] == 0) {
+        let base = self.base.as_ref().unwrap_or(&self.original);
+        if base.pixels().all(|pixel| pixel[3] == 0) {
             return Err(TraceError::FullyTransparent);
         }
         let config = settings.to_config();
@@ -155,9 +182,9 @@ impl LoadedImage {
             .is_none_or(|cached| cached.key != key || cached.upscaled != upscaled)
         {
             let source = if upscaled {
-                self.doubled.get_or_insert_with(|| raster::upscale_2x(&self.base))
+                self.doubled.get_or_insert_with(|| raster::upscale_2x(base))
             } else {
-                &self.base
+                base
             };
             let black_and_white = settings.color_mode == ColorMode::Bw;
             let (pixels, prepared) = raster::trace_pixels(source, black_and_white);
