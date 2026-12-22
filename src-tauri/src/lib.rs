@@ -3,6 +3,7 @@
 pub mod cleaner;
 pub mod commands;
 pub mod error;
+pub mod export;
 pub mod settings;
 pub mod vectorizer;
 
@@ -16,7 +17,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::load_image,
             commands::trace,
-            commands::original_image
+            commands::original_image,
+            commands::save_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
