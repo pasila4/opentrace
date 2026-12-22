@@ -5,7 +5,7 @@ import { SplitDivider } from '@/components/SplitDivider'
 import { ViewportToolbar } from '@/components/ViewportToolbar'
 import { useTheme } from '@/hooks/useTheme'
 import { outlineSvg } from '@/lib/outline'
-import { svgDataUrl } from '@/lib/svg'
+import { fillBox, svgDataUrl } from '@/lib/svg'
 import { cn } from '@/lib/utils'
 import { backgroundStyle, outlineStroke, type ViewPrefs } from '@/lib/viewPrefs'
 import {
@@ -101,11 +101,12 @@ export function Viewport({
   const rect = contentRect(view, imageSize, pane)
 
   // The outline is a copy drawn for the screen, stroked in the brand accent that shows on the
-  // canvas background. `svg` itself is never changed.
+  // canvas background, and every copy is made to fill its box like the original. `svg` itself is
+  // never changed.
   const { theme } = useTheme()
   const stroke = outlineStroke(prefs.background, theme)
   const vectorUrl = useMemo(
-    () => svgDataUrl(mode === 'outline' ? outlineSvg(svg, stroke) : svg),
+    () => svgDataUrl(fillBox(mode === 'outline' ? outlineSvg(svg, stroke) : svg)),
     [svg, mode, stroke],
   )
 

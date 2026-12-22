@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { canvaCheck } from '@/lib/canva'
 import { extractPalette } from '@/lib/palette'
 import { svgStats } from '@/lib/stats'
-import { mapPaths, pathFills, svgDataUrl } from '@/lib/svg'
+import { fillBox, mapPaths, pathFills, svgDataUrl } from '@/lib/svg'
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96" width="128" height="96">
 <path d="M38.5,18.75c-2.6-.02-4.24,.13-6.63,1.21Z" fill="#DC2828"/>
@@ -23,6 +23,20 @@ describe('svgDataUrl', () => {
     const payload = svgDataUrl(SVG).slice('data:image/svg+xml;charset=utf-8,'.length)
 
     expect(payload).not.toMatch(/[#"<> \n]/)
+  })
+})
+
+describe('fillBox', () => {
+  it('makes the screen copy fill its box, and leaves the paths and the size alone', () => {
+    const copy = fillBox(SVG)
+
+    expect(copy).toBe(SVG.replace('<svg ', '<svg preserveAspectRatio="none" '))
+  })
+
+  it('leaves an SVG that already says how it fits its box as it is', () => {
+    const svg = '<svg preserveAspectRatio="xMinYMin" viewBox="0 0 2 2"></svg>'
+
+    expect(fillBox(svg)).toBe(svg)
   })
 })
 
