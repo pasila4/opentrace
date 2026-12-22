@@ -1,5 +1,5 @@
 import { FolderOpen } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ControlPanel } from '@/components/ControlPanel'
@@ -10,6 +10,7 @@ import { StatusBar } from '@/components/StatusBar'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { UpscaleToggle } from '@/components/UpscaleToggle'
 import { Viewport } from '@/components/Viewport'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { useLiveTrace } from '@/hooks/useLiveTrace'
@@ -17,11 +18,13 @@ import { useOriginalImage } from '@/hooks/useOriginalImage'
 import { usePaletteEdits } from '@/hooks/usePaletteEdits'
 import { useTraceSettings } from '@/hooks/useTraceSettings'
 import { errorMessage, pickImage } from '@/lib/api'
+import { downscaleNotice } from '@/lib/imageInfo'
 import { DEFAULT_VIEW_PREFS, type ViewPrefs } from '@/lib/viewPrefs'
 
 export default function App() {
   const tuning = useTraceSettings()
-  const { traced, busy, error, open: openPath, retrace } = useLiveTrace(tuning.settings)
+  const { setSetting } = tuning
+  const { traced, busy, error, open, retrace } = useLiveTrace(tuning.settings)
   // Names the image on screen. It changes only when a newly opened image is traced, never on a retrace.
   const imageId = traced?.imageId ?? null
   const originalUrl = useOriginalImage(imageId)
@@ -40,6 +43,23 @@ export default function App() {
   useLayoutEffect(() => {
     clearEdits()
   }, [imageId, clearEdits])
+
+  // Says once per newly opened image that it was too large to trace at full size.
+  const noticedImage = useRef<number | null>(null)
+  useEffect(() => {
+    if (traced === null || noticedImage.current === traced.imageId) return
+    noticedImage.current = traced.imageId
+    if (traced.result.downscaled) toast.info(downscaleNotice(traced.result.image))
+  }, [traced])
+
+  // A newly opened image starts with the 2x upscale off, whatever the previous image used.
+  const openPath = useCallback(
+    (path: string) => {
+      setSetting('upscale', false)
+      open(path, { upscale: false })
+    },
+    [open, setSetting],
+  )
 
   const chooseImage = useCallback(async () => {
     try {
@@ -111,7 +131,15 @@ export default function App() {
             canRetrace={traced !== null}
             onRetrace={retrace}
             onReset={tuning.reset}
-          />
+          >
+            {traced !== null && (
+              <UpscaleToggle
+                checked={tuning.settings.upscale}
+                available={traced.result.image.canUpscale}
+                onCheckedChange={(next) => setSetting('upscale', next)}
+              />
+            )}
+          </ControlPanel>
         </div>
 
         {traced !== null && (

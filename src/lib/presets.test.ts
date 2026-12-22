@@ -74,6 +74,16 @@ describe('tuning', () => {
     expect(tuning).toEqual({ presetId: 'geometric', settings: presetSettings('geometric') })
   })
 
+  it('treats the 2x upscale like any other setting: off in every preset, cleared by a preset and by Reset', () => {
+    for (const { id } of PRESETS) expect(presetSettings(id).upscale).toBe(false)
+
+    const upscaled = tuningReducer(initialTuning(), { type: 'set', key: 'upscale', value: true })
+    expect(upscaled.settings.upscale).toBe(true)
+    expect(isModified(upscaled)).toBe(true)
+    expect(tuningReducer(upscaled, { type: 'reset' }).settings.upscale).toBe(false)
+    expect(tuningReducer(upscaled, { type: 'selectPreset', presetId: 'geometric' }).settings.upscale).toBe(false)
+  })
+
   it('knows when the settings have moved away from the preset', () => {
     const untouched = initialTuning()
     const moved = tuningReducer(untouched, { type: 'set', key: 'maxColors', value: 8 })

@@ -5,8 +5,8 @@ import { LiveTrace, type LiveTraceState } from '@/lib/liveTrace'
 import type { TraceSettings } from '@/lib/settings'
 
 export interface LiveTraceControls extends LiveTraceState {
-  /** Loads the image at `path` and traces it with the current settings. */
-  open: (path: string) => void
+  /** Loads the image at `path` and traces it with the current settings, changed by `overrides`. */
+  open: (path: string, overrides?: Partial<TraceSettings>) => void
   /** Forces a fresh trace of the open image with the current settings. */
   retrace: () => void
 }
@@ -26,7 +26,10 @@ export function useLiveTrace(settings: TraceSettings): LiveTraceControls {
   }, [live, settings])
   useEffect(() => () => live.dispose(), [live])
 
-  const open = useCallback((path: string) => live.open(path, current.current), [live])
+  const open = useCallback(
+    (path: string, overrides?: Partial<TraceSettings>) => live.open(path, { ...current.current, ...overrides }),
+    [live],
+  )
   const retrace = useCallback(() => live.retrace(current.current), [live])
 
   return { ...state, open, retrace }

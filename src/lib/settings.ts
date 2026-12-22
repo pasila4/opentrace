@@ -18,6 +18,8 @@ export interface TraceSettings {
   cornerThreshold: number
   segmentLength: number
   spliceThreshold: number
+  /** Trace a copy enlarged 2x. Ignored for images over 2048 px on the longest side. */
+  upscale: boolean
 }
 
 /** The Canva Logo preset: colour, cutout shapes, spline curves, at most five colours. */
@@ -34,4 +36,5 @@ export const CANVA_LOGO_SETTINGS: TraceSettings = {
   cornerThreshold: 60,
   segmentLength: 4,
   spliceThreshold: 45,
+  upscale: false,
 }
