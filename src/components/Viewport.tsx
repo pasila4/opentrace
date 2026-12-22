@@ -121,8 +121,8 @@ export function Viewport({
 
   // Event handlers read the latest view and pane from here, so several events arriving between
   // two renders build on each other instead of on a stale view.
-  const live = useRef({ view, pane })
-  live.current = { view, pane }
+  const live = useRef({ view, pane, imageSize })
+  live.current = { view, pane, imageSize }
   const changeView = (change: (current: View) => View) => {
     const next = change(live.current.view)
     live.current = { ...live.current, view: next }
@@ -145,7 +145,9 @@ export function Viewport({
       const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE
       const deltaY = lines ? event.deltaY * 33 : event.deltaY
       const anchor = { x: x - currentPane.width / 2, y: y - currentPane.height / 2 }
-      const next = wheelZoom(live.current.view, deltaY, anchor)
+      // The wheel can zoom out as far as the fitted view, however small that is for a large image.
+      const fitZoom = fitView(live.current.imageSize, currentPane).zoom
+      const next = wheelZoom(live.current.view, deltaY, anchor, fitZoom)
       live.current = { ...live.current, view: next }
       setChosenView(next)
     }
