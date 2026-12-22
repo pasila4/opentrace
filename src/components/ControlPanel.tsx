@@ -1,6 +1,7 @@
-import { ChevronRight, CircleHelp, LoaderCircle, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react'
+import { ChevronRight, LoaderCircle, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { HelpLabel } from '@/components/HelpLabel'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -137,30 +138,6 @@ function ControlRow({ control, tuning }: { control: Control; tuning: TraceTuning
     <ChoiceRow control={control} tuning={tuning} />
   ) : (
     <RangeRow control={control} tuning={tuning} />
-  )
-}
-
-/** A control's name; hovering or focusing it explains the control in plain language. */
-function HelpLabel({ label, tooltip, className }: { label: string; tooltip: string; className?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          className={cn(
-            'flex cursor-help items-center gap-1.5 rounded-sm text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-            className,
-          )}
-        >
-          {label}
-          <CircleHelp className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          <span className="sr-only">: {tooltip}</span>
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="left" className="max-w-64 leading-relaxed">
-        {tooltip}
-      </TooltipContent>
-    </Tooltip>
   )
 }
 
