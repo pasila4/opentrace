@@ -86,11 +86,15 @@ export default function App() {
 
   // A newly loaded image starts with the 2x upscale off, whatever the previous image used: it is
   // loaded and traced once, without the upscale, and the switch follows when the image is there.
-  // Background removal is not touched: it stays as it is from one image to the next.
+  // Background removal stays on or off from one image to the next, but a tolerance chosen for
+  // one image is not kept for another: the new image gets the tolerance measured from it.
   // An image that could not be loaded is reported by `error` and leaves the settings alone.
   const withoutUpscale = useCallback(
     async (load: (overrides: Partial<TraceSettings>) => Promise<boolean>) => {
-      if (await load({ upscale: false })) setSetting('upscale', false)
+      if (await load({ upscale: false, backgroundTolerance: null })) {
+        setSetting('upscale', false)
+        setSetting('backgroundTolerance', null)
+      }
     },
     [setSetting],
   )

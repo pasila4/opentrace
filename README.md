@@ -147,7 +147,7 @@ The bundles are written to `src-tauri/target/release/bundle/`.
 - Transparent backgrounds stay transparent. Pixels less than half opaque are dropped and the rest are traced as solid, so shapes have clean edges and no partial opacity.
 - **Remove background** clears the flat backdrop of an opaque image before tracing, so the SVG holds only the logo. The backdrop colour is found from the image border, and only the backdrop connected to the border is cleared, so parts of the logo in the same colour are kept. The blended rim between logo and backdrop is split between the two, which leaves no halo.
 - **Also remove enclosed areas** clears backdrop-coloured areas the logo surrounds as well, such as the inside of an "O".
-- **Tolerance** sets how far a colour may be from the backdrop and still be removed. It is measured from the image until you move the slider, and **Auto** returns to the measured value.
+- **Tolerance** sets how far a colour may be from the backdrop and still be removed. It is measured from the image until you move the slider, and **Auto** returns to the measured value. Opening another image also returns to the measured value.
 - A line under the switch names the colour being removed, or says that the image is already transparent or that no flat background was found. In both of those cases the image is traced as if the switch were off.
 - Removal handles flat, single-colour backdrops only. It does not cut subjects out of photographs, and a gradient, textured or photographic backdrop is reported as not found. The original pane always shows the image as it was loaded.
 - Images larger than 4096 px on the longest side are traced at a reduced size, with a notice. The exported SVG always reports the original image's dimensions.

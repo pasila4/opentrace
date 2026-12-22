@@ -239,6 +239,21 @@ describe('background removal', () => {
     expect(screen.getByRole('switch', { name: 'Remove background' }).getAttribute('aria-checked')).toBe('true')
   })
 
+  it('goes back to the measured tolerance for a newly opened image', async () => {
+    const { user } = await openImage()
+    await user.click(screen.getByRole('switch', { name: 'Remove background' }))
+    const tolerance = within(screen.getByLabelText('Tolerance')).getByRole('slider')
+    await waitFor(() => expect(tolerance.getAttribute('aria-valuenow')).toBe('4'))
+    tolerance.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(await retraced(3)).toMatchObject({ backgroundTolerance: 5 })
+
+    await user.click(screen.getByRole('button', { name: 'Open image' }))
+
+    expect(await retraced(4)).toMatchObject({ removeBackground: true, backgroundTolerance: null })
+    expect(screen.getByRole('button', { name: 'Use the measured tolerance' })).toHaveProperty('disabled', true)
+  })
+
   it('is remembered for the next launch, without the other two controls', async () => {
     const { user } = await openImage()
     await user.click(screen.getByRole('switch', { name: 'Remove background' }))

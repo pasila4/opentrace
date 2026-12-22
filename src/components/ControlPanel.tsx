@@ -46,7 +46,7 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
     <aside className="flex h-full w-80 shrink-0 flex-col border-l bg-background" aria-label="Trace settings">
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
         <section className="space-y-2">
-          <HelpLabel label="Preset" tooltip="A starting point for the kind of image you are tracing. Choosing one sets every control below." />
+          <HelpLabel label="Preset" tooltip="A starting point for the kind of image you are tracing. Choosing one sets every control below except background removal." />
           <Select
             value={tuning.presetId}
             onValueChange={(value) => {
@@ -122,7 +122,7 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
                 Reset
               </Button>
             </TooltipTrigger>
-            <TooltipContent className="max-w-64">Put every control back to this preset's defaults and clear the palette edits.</TooltipContent>
+            <TooltipContent className="max-w-64">Put the preset's controls back to its defaults and clear the palette edits. Background removal stays as it is.</TooltipContent>
           </Tooltip>
         </div>
         <span className="sr-only" role="status">
