@@ -17,6 +17,8 @@ export interface TraceBackend {
 export interface Traced {
   /** Counts the images opened so far; changes whenever a result is for a newly opened image. */
   imageId: number
+  /** Numbers the trace that gave `result`; every trace, a retrace to the same SVG included, has its own. */
+  traceId: number
   /** File name of the traced image, or `PASTED_IMAGE_NAME` when it never had one. */
   name: string
   result: TraceResult
@@ -46,7 +48,7 @@ export class LiveTrace {
   private readonly backend: TraceBackend
   private readonly delayMs: number
   /** The image the backend holds; `null` until a first image has been loaded. */
-  private image: Omit<Traced, 'result'> | null = null
+  private image: Pick<Traced, 'imageId' | 'name'> | null = null
   private opened = 0
   /** The newest image still being loaded, with a promise that settles once its load is over. */
   private loading: { imageId: number; over: Promise<boolean> } | null = null
@@ -168,7 +170,7 @@ export class LiveTrace {
       const result = await this.backend.traceImage(settings, { fresh })
       if (request !== this.latest) return
       this.tracing = false
-      this.publish({ traced: { ...image, result }, error: null })
+      this.publish({ traced: { ...image, traceId: request, result }, error: null })
     } catch (reason) {
       // The backend cancels the running trace when it takes a new image. Whether that is what
       // happened is only known once the load is over, so the failure waits for it.
