@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_VIEW_PREFS, backgroundStyle, withBackgroundKind, withCustomColor, withMode } from '@/lib/viewPrefs'
+import {
+  DEFAULT_VIEW_PREFS,
+  backgroundStyle,
+  outlineStroke,
+  withBackgroundKind,
+  withCustomColor,
+  withMode,
+  type BackgroundKind,
+} from '@/lib/viewPrefs'
 
 describe('view preferences', () => {
   it('start in the split view on a checkerboard', () => {
@@ -62,5 +70,45 @@ describe('backgroundStyle', () => {
     expect(style.backgroundColor).toBe('hsl(var(--checker-a))')
     expect(style.backgroundImage).toContain('hsl(var(--checker-a))')
     expect(style.backgroundImage).toContain('hsl(var(--checker-b))')
+  })
+})
+
+describe('outline stroke', () => {
+  const VECTOR_BLUE = '#2563EB'
+  const LIGHT_BLUE = '#60A5FA'
+  const on = (kind: BackgroundKind, customColor = '#808080') => ({ kind, customColor })
+
+  it('follows the theme on the checkerboard, which the theme paints', () => {
+    expect(outlineStroke(on('checkerboard'), 'light')).toBe(VECTOR_BLUE)
+    expect(outlineStroke(on('checkerboard'), 'dark')).toBe(LIGHT_BLUE)
+  })
+
+  it('is vector blue on the light background in either theme', () => {
+    expect(outlineStroke(on('light'), 'light')).toBe(VECTOR_BLUE)
+    expect(outlineStroke(on('light'), 'dark')).toBe(VECTOR_BLUE)
+  })
+
+  it('is the light blue on the dark background in either theme', () => {
+    expect(outlineStroke(on('dark'), 'light')).toBe(LIGHT_BLUE)
+    expect(outlineStroke(on('dark'), 'dark')).toBe(LIGHT_BLUE)
+  })
+
+  it('takes the brand stroke that stands out more against a custom colour', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      expect(outlineStroke(on('custom', '#ffffff'), theme)).toBe(VECTOR_BLUE)
+      expect(outlineStroke(on('custom', '#fff7d6'), theme)).toBe(VECTOR_BLUE)
+      expect(outlineStroke(on('custom', '#000000'), theme)).toBe(LIGHT_BLUE)
+      expect(outlineStroke(on('custom', '#3b0a0a'), theme)).toBe(LIGHT_BLUE)
+    }
+  })
+
+  it('ignores the remembered custom colour while another background is shown', () => {
+    expect(outlineStroke(on('light', '#000000'), 'dark')).toBe(VECTOR_BLUE)
+    expect(outlineStroke(on('dark', '#ffffff'), 'light')).toBe(LIGHT_BLUE)
+  })
+
+  it('follows the theme when the custom colour cannot be read', () => {
+    expect(outlineStroke(on('custom', 'nonsense'), 'light')).toBe(VECTOR_BLUE)
+    expect(outlineStroke(on('custom', 'nonsense'), 'dark')).toBe(LIGHT_BLUE)
   })
 })

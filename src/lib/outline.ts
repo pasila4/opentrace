@@ -1,6 +1,6 @@
 /**
- * Outline rendering for the viewport: the same paths with no fill and a thin stroke in the
- * theme's accent colour (see `outlineColor` in `theme.ts`).
+ * Outline rendering for the viewport: the same paths with no fill and a thin stroke in the brand
+ * accent that suits the canvas background (see `outlineStroke` in `viewPrefs.ts`).
  * A pure function over SVG text, for display only. It returns new text, so the exportable SVG
  * is never touched.
  */

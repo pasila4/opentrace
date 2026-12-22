@@ -6,9 +6,8 @@ import { ViewportToolbar } from '@/components/ViewportToolbar'
 import { useTheme } from '@/hooks/useTheme'
 import { outlineSvg } from '@/lib/outline'
 import { svgDataUrl } from '@/lib/svg'
-import { outlineColor } from '@/lib/theme'
 import { cn } from '@/lib/utils'
-import { backgroundStyle, type ViewPrefs } from '@/lib/viewPrefs'
+import { backgroundStyle, outlineStroke, type ViewPrefs } from '@/lib/viewPrefs'
 import {
   ACTUAL_SIZE,
   contentRect,
@@ -101,11 +100,13 @@ export function Viewport({
   const view = chosenView ?? fitView(imageSize, pane)
   const rect = contentRect(view, imageSize, pane)
 
-  // The outline is a copy drawn for the screen, stroked in the theme's accent. `svg` itself is never changed.
+  // The outline is a copy drawn for the screen, stroked in the brand accent that shows on the
+  // canvas background. `svg` itself is never changed.
   const { theme } = useTheme()
+  const stroke = outlineStroke(prefs.background, theme)
   const vectorUrl = useMemo(
-    () => svgDataUrl(mode === 'outline' ? outlineSvg(svg, outlineColor(theme)) : svg),
-    [svg, mode, theme],
+    () => svgDataUrl(mode === 'outline' ? outlineSvg(svg, stroke) : svg),
+    [svg, mode, stroke],
   )
 
   // Measured before the first paint, so a new image appears already fitted.
