@@ -7,6 +7,8 @@
 use std::path::Path;
 use std::time::Instant;
 
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+use image::{ExtendedColorType, ImageEncoder};
 use serde::Serialize;
 use vtracer::compose::Compositing;
 use vtracer::optimize::{CleanupPass, OptimizerPass, QuantizePass};
@@ -95,6 +97,22 @@ impl LoadedImage {
 
     pub fn meta(&self) -> &ImageMeta {
         &self.meta
+    }
+
+    /// The decoded pixels as a PNG, for the viewport to show beside the vector. Encoding what
+    /// was decoded, rather than passing the file through, means the window always shows exactly
+    /// what is traced, and works for images that never had a file.
+    pub fn original_png(&self) -> Result<Vec<u8>, TraceError> {
+        let mut png = Vec::new();
+        PngEncoder::new_with_quality(&mut png, CompressionType::Fast, FilterType::Adaptive)
+            .write_image(
+                &self.pixels.pixels,
+                self.meta.width,
+                self.meta.height,
+                ExtendedColorType::Rgba8,
+            )
+            .map_err(|error| TraceError::Unreadable(error.to_string()))?;
+        Ok(png)
     }
 
     /// Traces the image with `settings`. A tripped `cancel` token ends the trace with

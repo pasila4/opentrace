@@ -43,6 +43,20 @@ pub async fn load_image(path: PathBuf, app: AppHandle) -> Result<ImageMeta, Stri
     .map_err(|error| error.to_string())?
 }
 
+/// The loaded image as PNG bytes, for the viewport to show beside the vector. Returned as a raw
+/// binary response, so the window needs no file-system or asset-protocol access.
+#[tauri::command]
+pub async fn original_image(app: AppHandle) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let image = state.image.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let loaded = image.as_ref().ok_or_else(|| crate::error::TraceError::NoImage.to_string())?;
+        loaded.original_png().map(tauri::ipc::Response::new).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Traces the loaded image with `settings`, cancelling any trace still running.
 #[tauri::command]
 pub async fn trace(settings: TraceSettings, app: AppHandle) -> Result<TraceOutput, String> {

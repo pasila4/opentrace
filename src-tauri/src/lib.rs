@@ -13,7 +13,11 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(commands::AppState::default())
-        .invoke_handler(tauri::generate_handler![commands::load_image, commands::trace])
+        .invoke_handler(tauri::generate_handler![
+            commands::load_image,
+            commands::trace,
+            commands::original_image
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
