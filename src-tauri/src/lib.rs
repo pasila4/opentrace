@@ -5,6 +5,7 @@ pub mod cleaner;
 pub mod commands;
 pub mod error;
 pub mod export;
+pub mod palette;
 pub mod presets;
 pub mod raster;
 pub mod settings;

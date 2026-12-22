@@ -35,6 +35,9 @@ const RIM_DEPTH: u8 = 3;
 const WALK_STEPS: u8 = 4;
 /// Two neighbouring pixels this close in colour are the same flat area of a shape.
 const PLATEAU: u8 = 8;
+/// The furthest a rim pixel may sit from the line between the backdrop colour and the shape's
+/// colour, as a squared distance, and still be a blend of the two.
+const OFF_LINE: i64 = 3 * 32 * 32;
 
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
 
@@ -309,6 +312,13 @@ fn unblend_rim(image: &RgbaImage, cleared: &[bool], backdrop: Rgb, haze: u8) -> 
             .sum();
         let whole: i64 = (0..3).map(|c| (i64::from(shape[c]) - i64::from(backdrop[c])).pow(2)).sum();
         if along >= whole {
+            continue;
+        }
+        // A blend lies on the line between the two colours. A pixel well off that line is a
+        // colour of its own, such as a one-pixel stroke around the shape, and is left alone.
+        let own_offset: i64 = (0..3).map(|c| (i64::from(own[c]) - i64::from(backdrop[c])).pow(2)).sum();
+        let off_line = own_offset - if along > 0 { along * along / whole } else { 0 };
+        if off_line > OFF_LINE {
             continue;
         }
         let (x, y) = ((index % width) as u32, (index / width) as u32);

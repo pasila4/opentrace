@@ -18,6 +18,7 @@ use vtracer::{CancelToken, SegmentKey, Segmentation};
 use crate::background;
 use crate::cleaner::{self, SvgStats};
 use crate::error::TraceError;
+use crate::palette::CappedPalette;
 use crate::raster::{self, Prepared};
 use crate::settings::{ColorMode, TraceSettings};
 
@@ -250,6 +251,10 @@ impl LoadedImage {
         }
         let config = settings.to_config();
         let mut pipeline = config.build()?;
+        if let Some(max_colors) = config.max_colors {
+            // vtracer's own capped palette loses thin strokes that border a clear background.
+            pipeline.color_fitters[0] = Box::new(CappedPalette { max_colors });
+        }
         if config.max_colors.is_some()
             && let Compositing::Mosaic { merge_diff, .. } = &mut pipeline.compositing
         {

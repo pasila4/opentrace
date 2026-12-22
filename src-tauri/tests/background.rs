@@ -159,9 +159,9 @@ fn an_enclosed_area_is_kept_unless_asked_for() {
 
 #[test]
 fn a_thin_stroke_keeps_its_thickness() {
-    // A black circle drawn with a 3 px stroke: outer radius 30, inner radius 27.
+    // A black circle drawn with a 2 px stroke: outer radius 30, inner radius 28.
     let stroke = png(96, 96, |x, y| {
-        blend(WHITE, BLACK, disc(x, y, 48.0, 48.0, 30.0) - disc(x, y, 48.0, 48.0, 27.0))
+        blend(WHITE, BLACK, disc(x, y, 48.0, 48.0, 30.0) - disc(x, y, 48.0, 48.0, 28.0))
     });
     let settings = TraceSettings { filter_speckle: 0, ..removing() };
 
@@ -173,10 +173,14 @@ fn a_thin_stroke_keeps_its_thickness() {
     let outer = bounds_of_fill(&traced.svg, black);
     assert!(outer.is_close_to([18.0, 18.0, 78.0, 78.0], 0.75), "{outer:?}");
     let inner = bounds_of_fill(&traced.svg, white);
-    assert!(inner.is_close_to([21.0, 21.0, 75.0, 75.0], 0.75), "{inner:?}");
+    assert!(inner.is_close_to([20.0, 20.0, 76.0, 76.0], 0.75), "{inner:?}");
 
-    // With the centre cleared too, it is still one unbroken ring.
-    let cleared = trace(&stroke, &TraceSettings { remove_enclosed: true, ..settings }).expect("trace");
+    // With the centre cleared too, a 3 px stroke is still one unbroken ring. A 2 px one is not:
+    // cut hard on both sides, its anti-aliased pixels only touch at their corners in places.
+    let stroke = png(96, 96, |x, y| {
+        blend(WHITE, BLACK, disc(x, y, 48.0, 48.0, 30.0) - disc(x, y, 48.0, 48.0, 27.0))
+    });
+    let cleared = trace(&stroke, &TraceSettings { remove_enclosed: true, ..removing() }).expect("trace");
     assert_eq!(subpath_counts(&cleared.svg), [2]);
     let outer = bounds_of_all(&cleared.svg);
     assert!(outer.is_close_to([18.0, 18.0, 78.0, 78.0], 0.75), "{outer:?}");
