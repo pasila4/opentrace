@@ -58,8 +58,8 @@ export function SplitDivider({ position, onPositionChange }: SplitDividerProps) 
       onPointerMove={drag}
       onKeyDown={nudge}
     >
-      <div className="h-full w-px bg-primary" />
-      <div className="absolute top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-primary bg-card text-primary shadow group-focus-visible:ring-2 group-focus-visible:ring-ring">
+      <div className="h-full w-px bg-brand" />
+      <div className="absolute top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-brand bg-card text-brand shadow-sm group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background">
         <ChevronsLeftRight className="h-4 w-4" aria-hidden />
       </div>
     </div>

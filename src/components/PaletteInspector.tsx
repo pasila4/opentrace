@@ -56,9 +56,9 @@ export function PaletteInspector({
   }
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-l bg-card" aria-label="Palette inspector">
+    <aside className="flex h-full w-64 shrink-0 flex-col border-l bg-background" aria-label="Palette inspector">
       <div className="flex h-10 shrink-0 items-center justify-between border-b px-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Palette</h2>
+        <h2 className="text-sm font-medium">Palette</h2>
         <span className="font-mono text-xs text-muted-foreground">
           {shown.size} {shown.size === 1 ? 'colour' : 'colours'}
         </span>
@@ -91,7 +91,7 @@ export function PaletteInspector({
                 <TooltipTrigger asChild>
                   <Toggle
                     size="sm"
-                    className="h-6 min-w-6 px-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                    className="h-6 min-w-6 px-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary-hover"
                     pressed={marked.includes(row.hex)}
                     onPressedChange={() => toggle(row.hex)}
                     aria-label={`Select ${row.hex} for merging`}
@@ -106,7 +106,7 @@ export function PaletteInspector({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                    className="h-6 w-6 text-muted-foreground hover:text-destructive-text"
                     onClick={() => onDelete(row.hex)}
                     aria-label={`Delete ${row.hex}`}
                   >

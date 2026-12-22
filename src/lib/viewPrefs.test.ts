@@ -33,7 +33,7 @@ describe('view preferences', () => {
 
 describe('backgroundStyle', () => {
   it('paints the dark canvas colour, white, or the custom colour as a flat fill', () => {
-    expect(backgroundStyle({ kind: 'dark', customColor: '#ff00aa' })).toEqual({ backgroundColor: '#0B0D0E' })
+    expect(backgroundStyle({ kind: 'dark', customColor: '#ff00aa' })).toEqual({ backgroundColor: '#0F172A' })
     expect(backgroundStyle({ kind: 'light', customColor: '#ff00aa' })).toEqual({ backgroundColor: '#FFFFFF' })
     expect(backgroundStyle({ kind: 'custom', customColor: '#ff00aa' })).toEqual({ backgroundColor: '#ff00aa' })
   })
@@ -44,5 +44,23 @@ describe('backgroundStyle', () => {
     expect(style.backgroundImage).toMatch(/^repeating-conic-gradient\(/)
     expect(style.backgroundSize).toBe('16px 16px')
     expect(JSON.stringify(style)).not.toContain('#ff00aa')
+  })
+
+  it('paints the dark and light backgrounds the same on either theme', () => {
+    const flat = JSON.stringify([
+      backgroundStyle({ kind: 'dark', customColor: '#ff00aa' }),
+      backgroundStyle({ kind: 'light', customColor: '#ff00aa' }),
+      backgroundStyle({ kind: 'custom', customColor: '#ff00aa' }),
+    ])
+
+    expect(flat).not.toContain('var(')
+  })
+
+  it('takes the checkerboard squares from the theme', () => {
+    const style = backgroundStyle({ kind: 'checkerboard', customColor: '#ff00aa' })
+
+    expect(style.backgroundColor).toBe('hsl(var(--checker-a))')
+    expect(style.backgroundImage).toContain('hsl(var(--checker-a))')
+    expect(style.backgroundImage).toContain('hsl(var(--checker-b))')
   })
 })

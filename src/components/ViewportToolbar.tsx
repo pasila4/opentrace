@@ -73,7 +73,7 @@ function isOneOf<T extends string>(options: { value: T }[], value: string): valu
 export function ViewportToolbar({ prefs, onPrefsChange, zoom, onFit, onActualSize }: ViewportToolbarProps) {
   const { background } = prefs
   return (
-    <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-card px-3">
+    <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-background px-3">
       <ToggleGroup
         type="single"
         size="sm"
@@ -128,7 +128,7 @@ export function ViewportToolbar({ prefs, onPrefsChange, zoom, onFit, onActualSiz
             className={cn(
               'h-6 w-7 cursor-pointer rounded border border-input bg-transparent p-0.5',
               'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-              background.kind === 'custom' && 'border-primary',
+              background.kind === 'custom' && 'border-brand',
             )}
           />
         </TooltipTrigger>

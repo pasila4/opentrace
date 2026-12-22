@@ -34,7 +34,7 @@ export function ImageInfo({ image, downscaled }: ImageInfoProps) {
                 <Badge
                   variant="outline"
                   tabIndex={0}
-                  className="border-amber-400/50 font-mono font-normal text-amber-300"
+                  className="border-warning/50 font-mono font-normal text-warning-text"
                 >
                   Traced at reduced size
                 </Badge>

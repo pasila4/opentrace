@@ -7,6 +7,7 @@ import { DropZone } from '@/components/DropZone'
 import { ExportBar } from '@/components/ExportBar'
 import { PaletteInspector } from '@/components/PaletteInspector'
 import { StatusBar } from '@/components/StatusBar'
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -75,9 +76,9 @@ export default function App() {
   return (
     <TooltipProvider delayDuration={300}>
       <div className="flex h-screen flex-col bg-background text-foreground">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-card px-4">
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-background px-4">
           <img src="/favicon.svg" alt="" className="h-6 w-6" />
-          <h1 className="text-sm font-semibold tracking-wide">OpenTrace</h1>
+          <h1 className="text-sm font-semibold tracking-tight">OpenTrace</h1>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -92,6 +93,7 @@ export default function App() {
             </TooltipTrigger>
             <TooltipContent>Choose a PNG, JPG or WebP file to trace</TooltipContent>
           </Tooltip>
+          <ThemeToggle />
         </header>
 
         <div className="flex min-h-0 flex-1">

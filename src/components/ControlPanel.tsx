@@ -40,7 +40,7 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
   const preset = PRESETS.find((candidate) => candidate.id === tuning.presetId)
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l bg-card" aria-label="Trace settings">
+    <aside className="flex h-full w-80 shrink-0 flex-col border-l bg-background" aria-label="Trace settings">
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
         <section className="space-y-2">
           <HelpLabel label="Preset" tooltip="A starting point for the kind of image you are tracing. Choosing one sets every control below." />
@@ -77,7 +77,7 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
         <Collapsible className="border-t pt-3">
           <Tooltip>
             <TooltipTrigger asChild>
-              <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-sm py-1 text-xs font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+              <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-sm py-1 text-sm font-medium text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
                 <ChevronRight className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-90" aria-hidden />
                 Advanced
               </CollapsibleTrigger>
@@ -96,7 +96,7 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
 
       <div className="shrink-0 space-y-3 border-t px-4 py-3">
         {error !== null && (
-          <p role="alert" className="flex items-start gap-2 text-xs leading-relaxed text-destructive">
+          <p role="alert" className="flex items-start gap-2 text-xs leading-relaxed text-destructive-text">
             <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <span>{error}</span>
           </p>
@@ -104,8 +104,8 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
         <div className="grid grid-cols-2 gap-2">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button size="sm" onClick={onRetrace} disabled={!canRetrace}>
-                {busy ? <LoaderCircle className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
+              <Button size="sm" variant="outline" onClick={onRetrace} disabled={!canRetrace}>
+                {busy ? <LoaderCircle className="animate-spin text-brand" aria-hidden /> : <RefreshCw aria-hidden />}
                 {busy ? 'Tracing…' : 'Retrace'}
               </Button>
             </TooltipTrigger>
@@ -184,7 +184,7 @@ function ChoiceRow({ control, tuning }: { control: ChoiceControl; tuning: TraceT
             <TooltipTrigger asChild>
               <ToggleGroupItem
                 value={option.value}
-                className="w-full text-xs data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
+                className="w-full text-xs"
               >
                 {option.label}
               </ToggleGroupItem>

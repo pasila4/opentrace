@@ -60,7 +60,7 @@ export function ExportBar({ name, svg, traceMs }: ExportBarProps) {
   return (
     <section
       aria-label="Export"
-      className="flex h-12 shrink-0 items-center gap-4 border-t bg-card px-4 text-xs"
+      className="flex h-12 shrink-0 items-center gap-4 border-t bg-background px-4 text-xs"
     >
       <dl aria-label="Output stats" className="flex min-w-0 items-center gap-5 overflow-hidden whitespace-nowrap">
         <Readout label="Size" value={formatKb(stats.bytes)} />

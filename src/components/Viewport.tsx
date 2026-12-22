@@ -3,8 +3,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 
 import { SplitDivider } from '@/components/SplitDivider'
 import { ViewportToolbar } from '@/components/ViewportToolbar'
+import { useTheme } from '@/hooks/useTheme'
 import { outlineSvg } from '@/lib/outline'
 import { svgDataUrl } from '@/lib/svg'
+import { outlineColor } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { backgroundStyle, type ViewPrefs } from '@/lib/viewPrefs'
 import {
@@ -62,7 +64,7 @@ function PaneLabel({ side, children }: { side: 'left' | 'right'; children: strin
   return (
     <span
       className={cn(
-        'pointer-events-none absolute top-2 rounded bg-card/80 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground',
+        'pointer-events-none absolute top-2 rounded border bg-card px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground shadow-sm',
         side === 'left' ? 'left-2' : 'right-2',
       )}
     >
@@ -99,7 +101,12 @@ export function Viewport({
   const view = chosenView ?? fitView(imageSize, pane)
   const rect = contentRect(view, imageSize, pane)
 
-  const vectorUrl = useMemo(() => svgDataUrl(mode === 'outline' ? outlineSvg(svg) : svg), [svg, mode])
+  // The outline is a copy drawn for the screen, stroked in the theme's accent. `svg` itself is never changed.
+  const { theme } = useTheme()
+  const vectorUrl = useMemo(
+    () => svgDataUrl(mode === 'outline' ? outlineSvg(svg, outlineColor(theme)) : svg),
+    [svg, mode, theme],
+  )
 
   // Measured before the first paint, so a new image appears already fitted.
   useLayoutEffect(() => {
@@ -237,11 +244,11 @@ export function Viewport({
             role="status"
             aria-label="Tracing"
           >
-            <LoaderCircle className="h-8 w-8 animate-spin text-primary" aria-hidden />
+            <LoaderCircle className="h-8 w-8 animate-spin text-brand" aria-hidden />
           </div>
         )}
         {hovering && (
-          <div className="pointer-events-none absolute inset-4 flex items-center justify-center rounded-lg border border-dashed border-primary bg-background/80 text-sm text-primary">
+          <div className="pointer-events-none absolute inset-4 flex items-center justify-center rounded-lg border border-dashed border-brand bg-selected/95 text-sm font-medium text-selected-foreground">
             Drop to trace this image
           </div>
         )}

@@ -17,10 +17,10 @@ import { formatKb, svgStats } from '@/lib/stats'
 
 const TOKEN_CLASS: Record<SvgTokenKind, string> = {
   punctuation: 'text-muted-foreground',
-  tag: 'text-primary',
-  attribute: 'text-sky-300',
-  value: 'text-amber-200',
-  color: 'text-fuchsia-300',
+  tag: 'font-semibold text-foreground',
+  attribute: 'text-secondary-foreground',
+  value: 'text-foreground',
+  color: 'font-semibold text-foreground',
   comment: 'italic text-muted-foreground',
   text: '',
 }
@@ -32,7 +32,7 @@ function HighlightedSvg({ svg }: { svg: string }) {
     <pre
       tabIndex={0}
       aria-label="SVG code"
-      className="max-h-[65vh] min-w-0 overflow-auto rounded-md border bg-background p-4 font-mono text-xs leading-5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="max-h-[65vh] min-w-0 overflow-auto rounded-md border bg-canvas p-4 font-mono text-xs leading-5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
     >
       <code>
         {tokens.map((token, index) =>

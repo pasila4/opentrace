@@ -44,10 +44,13 @@ export interface BackgroundStyle {
   backgroundSize?: string
 }
 
-const DARK = '#0B0D0E'
+// The dark and light backgrounds are the brand's deep slate and white whatever the app theme, so a
+// logo can be checked against either. Only the checkerboard, which stands for "no background",
+// takes its two squares from the theme (`--checker-a` and `--checker-b` in `index.css`).
+const DARK = '#0F172A'
 const LIGHT = '#FFFFFF'
-const CHECKER_DARK = '#1B1F23'
-const CHECKER_LIGHT = '#2A3036'
+const CHECKER_A = 'hsl(var(--checker-a))'
+const CHECKER_B = 'hsl(var(--checker-b))'
 
 export function backgroundStyle(background: CanvasBackground): BackgroundStyle {
   switch (background.kind) {
@@ -59,8 +62,8 @@ export function backgroundStyle(background: CanvasBackground): BackgroundStyle {
       return { backgroundColor: background.customColor }
     case 'checkerboard':
       return {
-        backgroundColor: CHECKER_DARK,
-        backgroundImage: `repeating-conic-gradient(${CHECKER_LIGHT} 0% 25%, ${CHECKER_DARK} 0% 50%)`,
+        backgroundColor: CHECKER_A,
+        backgroundImage: `repeating-conic-gradient(${CHECKER_B} 0% 25%, ${CHECKER_A} 0% 50%)`,
         backgroundSize: '16px 16px',
       }
   }
