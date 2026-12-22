@@ -10,8 +10,8 @@ export function useSavedPreferences(): Preferences {
 
 /** Saves `preferences` for the next launch whenever one of them changes. */
 export function useRememberPreferences(preferences: Preferences): void {
-  const { presetId, view, theme } = preferences
+  const { presetId, view, theme, removeBackground } = preferences
   useEffect(() => {
-    savePreferences(window.localStorage, { presetId, view, theme })
-  }, [presetId, view, theme])
+    savePreferences(window.localStorage, { presetId, view, theme, removeBackground })
+  }, [presetId, view, theme, removeBackground])
 }

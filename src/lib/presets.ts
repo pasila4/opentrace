@@ -63,8 +63,20 @@ export type TuningAction =
   | { type: 'selectPreset'; presetId: PresetId }
   | { type: 'reset' }
 
-export function initialTuning(presetId: PresetId = DEFAULT_PRESET_ID): Tuning {
-  return { presetId, settings: presetSettings(presetId) }
+/**
+ * The background removal settings. They belong to no preset: choosing a preset or pressing Reset
+ * leaves them as they are, and they never count as an adjustment of the preset.
+ */
+export type RemovalSettings = Pick<TraceSettings, 'removeBackground' | 'removeEnclosed' | 'backgroundTolerance'>
+
+function removalOf(settings: TraceSettings): RemovalSettings {
+  const { removeBackground, removeEnclosed, backgroundTolerance } = settings
+  return { removeBackground, removeEnclosed, backgroundTolerance }
+}
+
+/** The settings a launch starts with: the preset's, with background removal as `removal` says. */
+export function initialTuning(presetId: PresetId = DEFAULT_PRESET_ID, removal: Partial<RemovalSettings> = {}): Tuning {
+  return { presetId, settings: { ...presetSettings(presetId), ...removal } }
 }
 
 export function tuningReducer(tuning: Tuning, action: TuningAction): Tuning {
@@ -74,15 +86,15 @@ export function tuningReducer(tuning: Tuning, action: TuningAction): Tuning {
       if (tuning.settings[action.key] === action.value) return tuning
       return { ...tuning, settings: { ...tuning.settings, [action.key]: action.value } }
     case 'selectPreset':
-      return initialTuning(action.presetId)
+      return initialTuning(action.presetId, removalOf(tuning.settings))
     case 'reset':
-      return initialTuning(tuning.presetId)
+      return initialTuning(tuning.presetId, removalOf(tuning.settings))
   }
 }
 
-/** Whether any setting differs from the chosen preset's defaults. */
+/** Whether any setting of the preset differs from the chosen preset's defaults. */
 export function isModified(tuning: Tuning): boolean {
-  const defaults = presetSettings(tuning.presetId)
+  const defaults = { ...presetSettings(tuning.presetId), ...removalOf(tuning.settings) }
   return (Object.keys(defaults) as (keyof TraceSettings)[]).some(
     (key) => tuning.settings[key] !== defaults[key],
   )

@@ -2,6 +2,7 @@ import { FolderOpen } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { BackgroundControls } from '@/components/BackgroundControls'
 import { CanvaStatus } from '@/components/CanvaStatus'
 import { ControlPanel } from '@/components/ControlPanel'
 import { DropZone } from '@/components/DropZone'
@@ -31,9 +32,10 @@ import { svgStats } from '@/lib/stats'
 import type { ViewPrefs } from '@/lib/viewPrefs'
 
 export default function App() {
-  // The preset, view mode, canvas background and theme of the last launch. Images are never remembered.
+  // The preset, view mode, canvas background, theme and background removal switch of the last
+  // launch. Images are never remembered.
   const saved = useSavedPreferences()
-  const tuning = useTraceSettings(saved.presetId)
+  const tuning = useTraceSettings(saved.presetId, { removeBackground: saved.removeBackground })
   const { reset: resetSettings, setSetting } = tuning
   const { traced, busy, error, open, paste, retrace } = useLiveTrace(tuning.settings)
   // Names the image on screen. It changes only when a newly opened image is traced, never on a retrace.
@@ -42,7 +44,12 @@ export default function App() {
   // View mode and canvas background: the viewport state that outlives an image.
   const [viewPrefs, setViewPrefs] = useState<ViewPrefs>(saved.view)
   const { choice: themeChoice } = useTheme()
-  useRememberPreferences({ presetId: tuning.presetId, view: viewPrefs, theme: themeChoice })
+  useRememberPreferences({
+    presetId: tuning.presetId,
+    view: viewPrefs,
+    theme: themeChoice,
+    removeBackground: tuning.settings.removeBackground,
+  })
   // `traced.result.svg` is the trace as the backend returned it; `palette.editedSvg` is that SVG
   // with the user's palette edits applied, and is what the preview shows. The edits belong to one
   // image: they are replayed on each retrace and forgotten when another image is traced.
@@ -79,6 +86,7 @@ export default function App() {
 
   // A newly loaded image starts with the 2x upscale off, whatever the previous image used: it is
   // loaded and traced once, without the upscale, and the switch follows when the image is there.
+  // Background removal is not touched: it stays as it is from one image to the next.
   // An image that could not be loaded is reported by `error` and leaves the settings alone.
   const withoutUpscale = useCallback(
     async (load: (overrides: Partial<TraceSettings>) => Promise<boolean>) => {
@@ -169,6 +177,11 @@ export default function App() {
             onReset={reset}
             resettable={palette.edits.length > 0}
           >
+            <BackgroundControls
+              settings={tuning.settings}
+              outcome={traced?.result.background ?? null}
+              onChange={setSetting}
+            />
             {traced !== null && (
               <UpscaleToggle
                 checked={tuning.settings.upscale}

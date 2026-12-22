@@ -55,7 +55,8 @@ The screenshots were taken from a debug build, which traces far more slowly than
 | **Four comparison views** | Split with a draggable divider, side by side, SVG only, and outline. Zoom, pan, and check the logo on a checkerboard, dark, light or custom background. |
 | **Clean export** | Save an `.svg`, copy the code, or read it with syntax highlighting. No groups, styles, gradients or embedded images. |
 | **Light and dark themes** | Follows the system on first launch and remembers your choice, along with the last preset, view and background. |
-| **Transparency and large images** | Transparent backgrounds stay transparent. Images over 4096 px are traced at a reduced size and still export at their original dimensions. A 2x upscale helps low-resolution logos. |
+| **Background removal** | Clears a flat backdrop, white or any other single colour, before tracing, with no halo left around the shapes. For plain backdrops only, not photos or gradients. |
+| **Transparency and large images** | Transparent backgrounds stay transparent, and **Remove background** clears a flat backdrop from an opaque logo. Images over 4096 px are traced at a reduced size and still export at their original dimensions. A 2x upscale helps low-resolution logos. |
 
 ## Install
 
@@ -122,7 +123,7 @@ The bundles are written to `src-tauri/target/release/bundle/`.
 
 1. Open a logo: drop it on the window, click **Choose image**, or paste it.
 2. Pick a preset. **Canva Logo** is the default and suits most flat logos.
-3. Compare the original with the vector, and adjust the controls until the shapes look right. Turn on **2x upscale** for a small or blurry source.
+3. Compare the original with the vector, and adjust the controls until the shapes look right. Turn on **Remove background** for a logo on a plain backdrop, and **2x upscale** for a small or blurry source.
 4. In the palette, recolour, merge or delete colours if needed.
 5. Click **Save SVG**, or **Copy SVG** to paste the code elsewhere.
 
@@ -132,7 +133,7 @@ The bundles are written to `src-tauri/target/release/bundle/`.
 - Start with the **Canva Logo** preset, or click **Optimize for Canva** on any trace, to cap the result at five colours. Watch the **Canva-friendly** badge in the palette inspector.
 - Colours are reduced during the trace, before curves are fitted, so neighbouring areas that end up the same colour become a single shape.
 - If the trace kept two shades that should be one, merge them in the palette inspector.
-- Delete a solid background colour in the palette inspector if you want the logo on a transparent background.
+- Turn on **Remove background** if you want a logo on a plain backdrop to come out on a transparent background. The backdrop then no longer takes one of the five colours.
 - Canva's help pages list a 3 MB limit for SVG uploads. If the app warns that the file is over 3 MB, raise **Simplify** or **Filter Speckle**, lower **Path Precision**, or reduce the number of colours.
 - In Canva, upload the `.svg` file, add it to a design, select it, and use the colour swatches in the toolbar above the canvas to change each colour.
 
@@ -144,6 +145,11 @@ The bundles are written to `src-tauri/target/release/bundle/`.
 - PNG, JPG, JPEG and WebP are accepted. Anything else is rejected with a clear message.
 - The original's pixel dimensions, file size and transparency are shown, and you can load a different image at any time. One image is open at a time.
 - Transparent backgrounds stay transparent. Pixels less than half opaque are dropped and the rest are traced as solid, so shapes have clean edges and no partial opacity.
+- **Remove background** clears the flat backdrop of an opaque image before tracing, so the SVG holds only the logo. The backdrop colour is found from the image border, and only the backdrop connected to the border is cleared, so parts of the logo in the same colour are kept. The blended rim between logo and backdrop is split between the two, which leaves no halo.
+- **Also remove enclosed areas** clears backdrop-coloured areas the logo surrounds as well, such as the inside of an "O".
+- **Tolerance** sets how far a colour may be from the backdrop and still be removed. It is measured from the image until you move the slider, and **Auto** returns to the measured value.
+- A line under the switch names the colour being removed, or says that the image is already transparent or that no flat background was found. In both of those cases the image is traced as if the switch were off.
+- Removal handles flat, single-colour backdrops only. It does not cut subjects out of photographs, and a gradient, textured or photographic backdrop is reported as not found. The original pane always shows the image as it was loaded.
 - Images larger than 4096 px on the longest side are traced at a reduced size, with a notice. The exported SVG always reports the original image's dimensions.
 
 **Presets**
@@ -153,7 +159,7 @@ The bundles are written to `src-tauri/target/release/bundle/`.
 - **Geometric / Straight Edges:** straight polygon edges for angular logos.
 - **High Detail / Illustration:** more colours and finer detail for complex artwork.
 
-Choosing a preset moves every control to that preset's values, so you can see what changed and adjust from there.
+Choosing a preset moves every control to that preset's values, so you can see what changed and adjust from there. The background removal controls belong to no preset and stay as they are.
 
 **Tuning controls**
 
@@ -165,7 +171,7 @@ Choosing a preset moves every control to that preset's values, so you can see wh
 - A collapsed **Advanced** section with corner threshold, segment length and splice threshold.
 - Every control has a plain-language tooltip.
 - The preview retraces shortly after you stop moving a slider. Tracing runs in the background, so the window stays responsive, and only the result for your latest settings is shown.
-- **Retrace** forces a fresh trace. **Reset** returns to the current preset's defaults and clears palette edits.
+- **Retrace** forces a fresh trace. **Reset** returns to the current preset's defaults and clears palette edits; it leaves background removal as it is.
 
 **Palette inspector**
 
@@ -193,7 +199,7 @@ Choosing a preset moves every control to that preset's values, so you can see wh
 
 - The app follows the system's light or dark setting on first launch.
 - The sun and moon button in the header switches theme, and the choice is remembered.
-- The app remembers your last preset, view mode and canvas background. Images are not remembered.
+- The app remembers your last preset, view mode and canvas background, and whether **Remove background** was on. Images are not remembered.
 
 **What the exported SVG looks like**
 

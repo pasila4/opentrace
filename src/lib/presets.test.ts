@@ -84,6 +84,32 @@ describe('tuning', () => {
     expect(tuningReducer(upscaled, { type: 'selectPreset', presetId: 'geometric' }).settings.upscale).toBe(false)
   })
 
+  it('leaves background removal alone: it belongs to no preset, so a preset and Reset keep it and it never counts as adjusted', () => {
+    let tuning = tuningReducer(initialTuning(), { type: 'set', key: 'removeBackground', value: true })
+    tuning = tuningReducer(tuning, { type: 'set', key: 'removeEnclosed', value: true })
+    tuning = tuningReducer(tuning, { type: 'set', key: 'backgroundTolerance', value: 12 })
+    const removal = { removeBackground: true, removeEnclosed: true, backgroundTolerance: 12 }
+
+    expect(isModified(tuning)).toBe(false)
+    expect(tuningReducer(tuning, { type: 'selectPreset', presetId: 'monochrome' })).toEqual({
+      presetId: 'monochrome',
+      settings: { ...presetSettings('monochrome'), ...removal },
+    })
+    const adjusted = tuningReducer(tuning, { type: 'set', key: 'filterSpeckle', value: 9 })
+    expect(isModified(adjusted)).toBe(true)
+    expect(tuningReducer(adjusted, { type: 'reset' })).toEqual({
+      presetId: 'canva-logo',
+      settings: { ...CANVA_LOGO_SETTINGS, ...removal },
+    })
+  })
+
+  it('starts with background removal on when told to, and still unadjusted', () => {
+    const tuning = initialTuning('geometric', { removeBackground: true })
+
+    expect(tuning.settings).toEqual({ ...presetSettings('geometric'), removeBackground: true })
+    expect(isModified(tuning)).toBe(false)
+  })
+
   it('keeps the very same settings object when a setting is set to the value it already has', () => {
     const tuning = initialTuning()
 
