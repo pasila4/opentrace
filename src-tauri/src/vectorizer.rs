@@ -8,16 +8,17 @@ use std::path::Path;
 use std::time::Instant;
 
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
-use image::{ExtendedColorType, ImageEncoder};
+use image::{ExtendedColorType, ImageEncoder, RgbaImage};
 use serde::Serialize;
 use vtracer::compose::Compositing;
 use vtracer::optimize::{CleanupPass, OptimizerPass, QuantizePass};
 use vtracer::svg::SvgWriter;
-use vtracer::{CancelToken, ColorImage, SegmentKey, Segmentation};
+use vtracer::{CancelToken, SegmentKey, Segmentation};
 
 use crate::cleaner::{self, SvgStats};
 use crate::error::TraceError;
-use crate::settings::TraceSettings;
+use crate::raster::{self, Prepared};
+use crate::settings::{ColorMode, TraceSettings};
 
 /// File extensions the app accepts, lower case.
 pub const SUPPORTED_EXTENSIONS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
@@ -30,6 +31,10 @@ pub struct ImageMeta {
     pub height: u32,
     /// Size of the encoded file in bytes.
     pub file_size: u64,
+    /// True when any pixel of the original is not fully opaque.
+    pub has_transparency: bool,
+    /// False when the image is too large for the 2x upscale.
+    pub can_upscale: bool,
 }
 
 /// What a trace returns to the frontend.
@@ -39,6 +44,8 @@ pub struct TraceOutput {
     pub svg: String,
     pub stats: TraceStats,
     pub image: ImageMeta,
+    /// True when the image was too large and a reduced copy was traced.
+    pub downscaled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -54,25 +61,53 @@ pub struct TraceStats {
 
 /// A decoded image kept between traces.
 pub struct LoadedImage {
-    pixels: ColorImage,
+    /// The pixels exactly as decoded. Never altered: this is what the viewport shows.
+    original: RgbaImage,
+    /// The image to trace: alpha-cut, and reduced if the original was too large. `None` when
+    /// that is the original itself, an opaque image of a traceable size.
+    base: Option<RgbaImage>,
+    downscaled: bool,
+    /// The 2x copy, made the first time the upscale is switched on.
+    doubled: Option<RgbaImage>,
     meta: ImageMeta,
-    segmentation: Option<(SegmentKey, Segmentation)>,
+    segmentation: Option<CachedSegmentation>,
+}
+
+/// A segmentation and what it was made from.
+struct CachedSegmentation {
+    key: SegmentKey,
+    upscaled: bool,
+    prepared: Prepared,
+    segmentation: Segmentation,
 }
 
 impl LoadedImage {
     /// Decodes PNG, JPEG or WebP bytes.
     pub fn decode(bytes: &[u8]) -> Result<Self, TraceError> {
-        let rgba = image::load_from_memory(bytes)
+        let original = image::load_from_memory(bytes)
             .map_err(|error| TraceError::Undecodable(error.to_string()))?
             .to_rgba8();
-        let (width, height) = rgba.dimensions();
+        let (width, height) = original.dimensions();
+        let has_transparency = raster::has_transparency(&original);
+        let cut = has_transparency.then(|| {
+            let mut cut = original.clone();
+            raster::cut_alpha(&mut cut);
+            cut
+        });
+        let reduced = raster::fit_for_tracing(cut.as_ref().unwrap_or(&original));
+        let downscaled = reduced.is_some();
         Ok(Self {
-            pixels: ColorImage {
-                pixels: rgba.into_raw(),
-                width: width as usize,
-                height: height as usize,
+            original,
+            base: reduced.or(cut),
+            downscaled,
+            doubled: None,
+            meta: ImageMeta {
+                width,
+                height,
+                file_size: bytes.len() as u64,
+                has_transparency,
+                can_upscale: raster::can_upscale(width, height),
             },
-            meta: ImageMeta { width, height, file_size: bytes.len() as u64 },
             segmentation: None,
         })
     }
@@ -100,13 +135,14 @@ impl LoadedImage {
     }
 
     /// The decoded pixels as a PNG, for the viewport to show beside the vector. Encoding what
-    /// was decoded, rather than passing the file through, means the window always shows exactly
-    /// what is traced, and works for images that never had a file.
+    /// was decoded, rather than passing the file through, works for images that never had a
+    /// file. These are the original's pixels at the original's size: the alpha cut and any
+    /// resizing done for tracing do not show here.
     pub fn original_png(&self) -> Result<Vec<u8>, TraceError> {
         let mut png = Vec::new();
         PngEncoder::new_with_quality(&mut png, CompressionType::Fast, FilterType::Adaptive)
             .write_image(
-                &self.pixels.pixels,
+                self.original.as_raw(),
                 self.meta.width,
                 self.meta.height,
                 ExtendedColorType::Rgba8,
@@ -128,6 +164,10 @@ impl LoadedImage {
         cancel: &CancelToken,
     ) -> Result<TraceOutput, TraceError> {
         let started = Instant::now();
+        let base = self.base.as_ref().unwrap_or(&self.original);
+        if base.pixels().all(|pixel| pixel[3] == 0) {
+            return Err(TraceError::FullyTransparent);
+        }
         let config = settings.to_config();
         let mut pipeline = config.build()?;
         if config.max_colors.is_some()
@@ -140,12 +180,25 @@ impl LoadedImage {
         }
 
         let key = config.segment_key();
-        if self.segmentation.as_ref().is_none_or(|(cached, _)| *cached != key) {
-            let segmentation = pipeline.segment_with_progress(&self.pixels, cancel, &mut |_| {})?;
-            self.segmentation = Some((key, segmentation));
+        let upscaled = settings.upscale && self.meta.can_upscale;
+        if self
+            .segmentation
+            .as_ref()
+            .is_none_or(|cached| cached.key != key || cached.upscaled != upscaled)
+        {
+            let source = if upscaled {
+                self.doubled.get_or_insert_with(|| raster::upscale_2x(base))
+            } else {
+                base
+            };
+            let black_and_white = settings.color_mode == ColorMode::Bw;
+            let (pixels, prepared) = raster::trace_pixels(source, black_and_white);
+            let segmentation = pipeline.segment_with_progress(&pixels, cancel, &mut |_| {})?;
+            self.segmentation = Some(CachedSegmentation { key, upscaled, prepared, segmentation });
         }
-        let (_, segmentation) = self.segmentation.as_ref().expect("segmentation was just cached");
-        let mut doc = pipeline.finish_with_progress(segmentation, cancel, &mut |_| {})?;
+        let cached = self.segmentation.as_ref().expect("segmentation was just cached");
+        let mut doc = pipeline.finish_with_progress(&cached.segmentation, cancel, &mut |_| {})?;
+        raster::map_to_original(&mut doc, cached.prepared, self.meta.width, self.meta.height);
 
         let precision = settings.precision();
         QuantizePass::new(precision).run(&mut doc);
@@ -164,6 +217,7 @@ impl LoadedImage {
                 trace_ms: started.elapsed().as_millis() as u64,
             },
             image: self.meta.clone(),
+            downscaled: self.downscaled,
         })
     }
 }

@@ -5,6 +5,7 @@ pub mod commands;
 pub mod error;
 pub mod export;
 pub mod presets;
+pub mod raster;
 pub mod settings;
 pub mod vectorizer;
 

@@ -12,6 +12,8 @@ pub enum TraceError {
     Undecodable(String),
     /// A trace was requested before any image was loaded.
     NoImage,
+    /// No pixel is opaque enough to survive the alpha cut.
+    FullyTransparent,
     /// The trace was superseded by a newer request.
     Cancelled,
     /// The tracer or the SVG cleaner failed.
@@ -31,6 +33,9 @@ impl fmt::Display for TraceError {
                 "The image could not be decoded. It may be damaged or not really a PNG, JPG or WebP file ({detail})."
             ),
             Self::NoImage => write!(f, "No image is loaded. Open an image first."),
+            Self::FullyTransparent => {
+                write!(f, "The image is fully transparent, so there is nothing to trace.")
+            }
             Self::Cancelled => write!(f, "The trace was cancelled."),
             Self::Trace(detail) => write!(f, "Tracing failed: {detail}"),
         }
