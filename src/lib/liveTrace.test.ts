@@ -37,10 +37,11 @@ function fakeBackend() {
   }
 }
 
-function resultWith(colors: number): TraceResult {
+/** A trace result told apart from others by its `traceMs`. */
+function resultWith(traceMs: number): TraceResult {
   return {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="8" height="8">\n</svg>\n`,
-    stats: { bytes: 80, paths: colors, colors, traceMs: 3 },
+    stats: { traceMs },
     image: { width: 8, height: 8, fileSize: 120, hasTransparency: false, canUpscale: true },
     downscaled: false,
   }
@@ -140,7 +141,7 @@ describe('LiveTrace', () => {
     traces[1].resolve(resultWith(2))
     await settle()
 
-    expect(live.getState().traced?.result.stats.colors).toBe(4)
+    expect(live.getState().traced?.result.stats.traceMs).toBe(4)
     expect(live.getState().busy).toBe(false)
   })
 
@@ -153,14 +154,14 @@ describe('LiveTrace', () => {
     traces[1].resolve(resultWith(2))
     await settle()
 
-    expect(live.getState().traced?.result.stats.colors).toBe(3)
+    expect(live.getState().traced?.result.stats.traceMs).toBe(3)
     expect(live.getState().busy).toBe(true)
 
     await vi.advanceTimersByTimeAsync(250)
     traces[2].resolve(resultWith(4))
     await settle()
 
-    expect(live.getState().traced?.result.stats.colors).toBe(4)
+    expect(live.getState().traced?.result.stats.traceMs).toBe(4)
     expect(live.getState().busy).toBe(false)
   })
 

@@ -84,6 +84,15 @@ describe('tuning', () => {
     expect(tuningReducer(upscaled, { type: 'selectPreset', presetId: 'geometric' }).settings.upscale).toBe(false)
   })
 
+  it('keeps the very same settings object when a setting is set to the value it already has', () => {
+    const tuning = initialTuning()
+
+    const same = tuningReducer(tuning, { type: 'set', key: 'upscale', value: false })
+
+    expect(same.settings).toBe(tuning.settings)
+    expect(same).toBe(tuning)
+  })
+
   it('knows when the settings have moved away from the preset', () => {
     const untouched = initialTuning()
     const moved = tuningReducer(untouched, { type: 'set', key: 'maxColors', value: 8 })

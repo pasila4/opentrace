@@ -4,7 +4,7 @@
  */
 import { errorMessage, type TraceOptions, type TraceResult } from '@/lib/api'
 import { fileName } from '@/lib/files'
-import type { TraceSettings } from '@/lib/settings'
+import { sameSettings, type TraceSettings } from '@/lib/settings'
 
 /** The backend commands a live trace needs. `imageId` is this side's number for the image being loaded. */
 export interface TraceBackend {
@@ -23,9 +23,12 @@ export interface Traced {
 }
 
 export interface LiveTraceState {
-  /** The latest good trace; kept on screen while a newer one runs or after one fails. */
+  /**
+   * The latest good trace; kept on screen while a newer one runs or after one fails. `null` again
+   * when a newly loaded image could not be traced at all.
+   */
   traced: Traced | null
-  /** A trace is running, or one was dropped for a newer request that is about to start. */
+  /** An image is loading, a trace is running, or one was dropped for a newer one about to start. */
   busy: boolean
   /** Why the latest open or trace failed, ready to show to the user. */
   error: string | null
@@ -42,9 +45,17 @@ export class LiveTrace {
   private readonly listeners = new Set<() => void>()
   private readonly backend: TraceBackend
   private readonly delayMs: number
-  /** Resolves to the image the backend holds once it has been loaded. */
-  private image: Promise<Omit<Traced, 'result'>> | null = null
+  /** The image the backend holds; `null` until a first image has been loaded. */
+  private image: Omit<Traced, 'result'> | null = null
   private opened = 0
+  /** The newest image still being loaded, with a promise that settles once its load is over. */
+  private loading: { imageId: number; over: Promise<boolean> } | null = null
+  /** The settings reported while `loading` was under way, to trace once the image is there. */
+  private changedWhileLoading: TraceSettings | null = null
+  /** The settings of the newest trace asked for, whether it is waiting, running or finished. */
+  private requested: TraceSettings | null = null
+  /** A trace is running or waiting to start. */
+  private tracing = false
   /** Number of the newest request; anything older may no longer change the state. */
   private latest = 0
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -63,14 +74,18 @@ export class LiveTrace {
     }
   }
 
-  /** Loads the image at `path` and traces it straight away. */
-  open(path: string, settings: TraceSettings): void {
-    void this.load(settings, fileName(path), (imageId) => this.backend.loadImage(path, imageId))
+  /**
+   * Loads the image at `path` and traces it straight away with `settings`. Resolves to whether
+   * the image was loaded; when it was not, the open image and its traces stay as they were.
+   */
+  open(path: string, settings: TraceSettings): Promise<boolean> {
+    return this.load(settings, fileName(path), (imageId) => this.backend.loadImage(path, imageId))
   }
 
   /**
-   * Loads the image on the clipboard and traces it straight away. Resolves to whether there was
-   * an image to load; when there was not, the open image stays as it was.
+   * Loads the image on the clipboard and traces it straight away with `settings`. Resolves to
+   * whether there was an image to load; when there was not, the open image and its traces stay
+   * as they were.
    */
   paste(settings: TraceSettings): Promise<boolean> {
     return this.load(settings, PASTED_IMAGE_NAME, (imageId) => this.backend.pasteImage(imageId))
@@ -81,27 +96,46 @@ export class LiveTrace {
     name: string,
     start: (imageId: number) => Promise<unknown>,
   ): Promise<boolean> {
-    const previous = this.image
     const imageId = ++this.opened
-    const loading = start(imageId).then(() => ({ imageId, name }))
-    this.image = loading
-    const loaded = loading.then(
-      () => true,
-      () => {
-        // An image that cannot be loaded leaves the backend holding the image it had before.
-        if (this.image === loading) this.image = previous
+    const finish = async (): Promise<boolean> => {
+      try {
+        await start(imageId)
+      } catch (reason) {
+        // The backend still holds the image it had, so whatever trace is waiting or running for
+        // that image carries on. Only the failure is reported.
+        if (this.loading?.imageId === imageId) this.loading = null
+        this.publish({ error: errorMessage(reason) })
         return false
-      },
-    )
-    void this.run(settings, false)
-    return loaded
+      }
+      // A newer load has started since: that image is the one to show.
+      if (this.loading?.imageId !== imageId) return false
+      this.loading = null
+      this.image = { imageId, name }
+      const changed = this.changedWhileLoading
+      void this.run(settings, false)
+      if (changed !== null) this.update(changed)
+      return true
+    }
+    // Registered before the backend is called, so a load that fails at once still finds itself.
+    const loading = { imageId, over: Promise.resolve(false) }
+    this.loading = loading
+    this.changedWhileLoading = null
+    loading.over = finish()
+    this.publish({ error: null })
+    return loading.over
   }
 
-  /** Traces `settings` once they have stayed unchanged for the debounce delay. */
+  /**
+   * Traces `settings` once they have stayed unchanged for the debounce delay. Settings equal to
+   * those of the newest trace asked for change nothing: no trace is dropped and none is started.
+   */
   update(settings: TraceSettings): void {
+    if (this.loading !== null) this.changedWhileLoading = settings
     if (this.image === null) return
+    if (this.requested !== null && sameSettings(settings, this.requested)) return
     // Whatever is running is for older settings now, so its result must not appear.
     this.supersede()
+    this.requested = settings
     this.timer = setTimeout(() => void this.run(settings, false), this.delayMs)
   }
 
@@ -114,6 +148,7 @@ export class LiveTrace {
   /** Cancels the pending trace and stops reporting results. */
   dispose(): void {
     this.supersede()
+    this.loading = null
   }
 
   private supersede(): number {
@@ -126,20 +161,32 @@ export class LiveTrace {
     const request = this.supersede()
     const image = this.image
     if (image === null) return
-    this.setState({ ...this.state, busy: true, error: null })
+    this.requested = settings
+    this.tracing = true
+    this.publish({ error: null })
     try {
-      const loaded = await image
       const result = await this.backend.traceImage(settings, { fresh })
       if (request !== this.latest) return
-      this.setState({ traced: { ...loaded, result }, busy: false, error: null })
+      this.tracing = false
+      this.publish({ traced: { ...image, result }, error: null })
     } catch (reason) {
+      // The backend cancels the running trace when it takes a new image. Whether that is what
+      // happened is only known once the load is over, so the failure waits for it.
+      while (this.loading !== null) await this.loading.over
       // A superseded trace is cancelled by the backend; that is not an error worth showing.
       if (request !== this.latest) return
-      this.setState({ ...this.state, busy: false, error: errorMessage(reason) })
+      this.tracing = false
+      // The vector of another image must not stay on screen: the controls act on this one now.
+      const shown = this.state.traced
+      this.publish({ traced: shown?.imageId === image.imageId ? shown : null, error: errorMessage(reason) })
     }
   }
 
-  private setState(next: LiveTraceState): void {
+  /** Publishes `change` on top of the current state; `busy` follows from the work under way. */
+  private publish(change: Partial<Omit<LiveTraceState, 'busy'>>): void {
+    const next = { ...this.state, ...change, busy: this.tracing || this.loading !== null }
+    const { traced, busy, error } = this.state
+    if (next.traced === traced && next.busy === busy && next.error === error) return
     this.state = next
     for (const listener of this.listeners) listener()
   }

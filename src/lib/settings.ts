@@ -38,3 +38,8 @@ export const CANVA_LOGO_SETTINGS: TraceSettings = {
   spliceThreshold: 45,
   upscale: false,
 }
+
+/** Whether two settings objects ask for the same trace. */
+export function sameSettings(a: TraceSettings, b: TraceSettings): boolean {
+  return (Object.keys(a) as (keyof TraceSettings)[]).every((key) => a[key] === b[key])
+}

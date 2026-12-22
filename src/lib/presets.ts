@@ -70,6 +70,8 @@ export function initialTuning(presetId: PresetId = DEFAULT_PRESET_ID): Tuning {
 export function tuningReducer(tuning: Tuning, action: TuningAction): Tuning {
   switch (action.type) {
     case 'set':
+      // An unchanged value keeps the same object, so nothing that watches the settings reacts.
+      if (tuning.settings[action.key] === action.value) return tuning
       return { ...tuning, settings: { ...tuning.settings, [action.key]: action.value } }
     case 'selectPreset':
       return initialTuning(action.presetId)

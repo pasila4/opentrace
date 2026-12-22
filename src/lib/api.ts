@@ -16,12 +16,12 @@ export interface ImageMeta {
   canUpscale: boolean
 }
 
+/**
+ * What the backend measured. Size, paths and colours are not read from here: they are worked out
+ * from the SVG text (see `svgStats`), so they also follow palette edits.
+ */
 export interface TraceStats {
-  /** Size of the SVG text in bytes. */
-  bytes: number
-  paths: number
-  /** Number of unique fill colours. */
-  colors: number
+  /** How long the trace took, in milliseconds. */
   traceMs: number
 }
 

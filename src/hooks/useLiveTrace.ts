@@ -5,8 +5,11 @@ import { LiveTrace, type LiveTraceState } from '@/lib/liveTrace'
 import type { TraceSettings } from '@/lib/settings'
 
 export interface LiveTraceControls extends LiveTraceState {
-  /** Loads the image at `path` and traces it with the current settings, changed by `overrides`. */
-  open: (path: string, overrides?: Partial<TraceSettings>) => void
+  /**
+   * Loads the image at `path` and traces it with the current settings, changed by `overrides`.
+   * Resolves to whether the image was loaded.
+   */
+  open: (path: string, overrides?: Partial<TraceSettings>) => Promise<boolean>
   /**
    * Loads the image on the clipboard and traces it with the current settings, changed by
    * `overrides`. Resolves to whether the clipboard held an image.
