@@ -27,24 +27,27 @@ const DEFAULTS: Preferences = {
   presetId: 'canva-logo',
   view: { mode: 'split', background: { kind: 'checkerboard', customColor: '#808080' } },
   theme: null,
+  removeBackground: false,
 }
 
 const CHOSEN: Preferences = {
   presetId: 'geometric',
   view: { mode: 'outline', background: { kind: 'custom', customColor: '#12ab9f' } },
   theme: 'dark',
+  removeBackground: true,
 }
 
 describe('preferences', () => {
-  it('start as Canva Logo in split view on the checkerboard, with no theme chosen, when nothing was saved', () => {
+  it('start as Canva Logo in split view on the checkerboard, with no theme chosen and background removal off, when nothing was saved', () => {
     expect(loadPreferences(fakeStorage().storage)).toEqual({
       presetId: 'canva-logo',
       view: { mode: 'split', background: { kind: 'checkerboard', customColor: '#808080' } },
       theme: null,
+      removeBackground: false,
     })
   })
 
-  it('come back on the next launch as they were left: preset, view mode, custom background and theme', () => {
+  it('come back on the next launch as they were left: preset, view mode, custom background, theme and background removal', () => {
     const { storage } = fakeStorage()
 
     savePreferences(storage, CHOSEN)
@@ -58,6 +61,7 @@ describe('preferences', () => {
       presetId: 'monochrome',
       view: { mode: 'side-by-side', background: { kind: 'light', customColor: '#ff8800' } },
       theme: 'light',
+      removeBackground: false,
     }
 
     savePreferences(storage, prefs)
@@ -65,7 +69,7 @@ describe('preferences', () => {
     expect(loadPreferences(storage)).toEqual(prefs)
   })
 
-  it('store nothing but the preset, the view and the theme, so no image is ever remembered', () => {
+  it('store nothing but the preset, the view, the theme and whether to remove backgrounds, so no image is ever remembered', () => {
     const { storage, items } = fakeStorage()
 
     savePreferences(storage, { ...CHOSEN, image: 'data:image/png;base64,AAAA', name: 'logo.png' } as Preferences)
@@ -90,6 +94,7 @@ describe('preferences', () => {
         presetId: 'a-preset-from-an-older-version',
         view: { mode: 'outline', background: { kind: 'plaid', customColor: 'red' } },
         theme: 'sepia',
+        removeBackground: 'yes',
       }),
     )
 
@@ -97,7 +102,25 @@ describe('preferences', () => {
       presetId: 'canva-logo',
       view: { mode: 'outline', background: { kind: 'checkerboard', customColor: '#808080' } },
       theme: null,
+      removeBackground: false,
     })
+  })
+
+  it('remember background removal being switched off again', () => {
+    const { storage } = fakeStorage()
+    savePreferences(storage, CHOSEN)
+
+    savePreferences(storage, { ...CHOSEN, removeBackground: false })
+
+    expect(loadPreferences(storage).removeBackground).toBe(false)
+  })
+
+  it.each([1, 'true', null, { on: true }])('leave background removal off when %j was saved for it', (value) => {
+    expect(loadPreferences(stored({ removeBackground: value })).removeBackground).toBe(false)
+  })
+
+  it('keep background removal on for a launch that saved nothing else', () => {
+    expect(loadPreferences(stored({ removeBackground: true }))).toEqual({ ...DEFAULTS, removeBackground: true })
   })
 
   it('remember that no theme was chosen, so the app keeps following the system setting', () => {

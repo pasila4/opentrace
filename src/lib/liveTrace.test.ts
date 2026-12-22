@@ -44,6 +44,7 @@ function resultWith(traceMs: number): TraceResult {
     stats: { traceMs },
     image: { width: 8, height: 8, fileSize: 120, hasTransparency: false, canUpscale: true },
     downscaled: false,
+    background: { status: 'notRequested' },
   }
 }
 

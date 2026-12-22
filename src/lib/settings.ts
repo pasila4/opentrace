@@ -20,6 +20,18 @@ export interface TraceSettings {
   spliceThreshold: number
   /** Trace a copy enlarged 2x. Ignored for images over 2048 px on the longest side. */
   upscale: boolean
+  /**
+   * Clear the flat backdrop of an opaque image before tracing. Has no effect on an image that
+   * already has transparency, or one whose border has no dominant colour.
+   */
+  removeBackground: boolean
+  /** Also clear backdrop-coloured areas the shapes surround. Only used when `removeBackground` is on. */
+  removeEnclosed: boolean
+  /**
+   * `null` measures the tolerance from the image; otherwise 0–64, the largest difference in any
+   * colour channel (of 255) that still counts as backdrop.
+   */
+  backgroundTolerance: number | null
 }
 
 /** The Canva Logo preset: colour, cutout shapes, spline curves, at most five colours. */
@@ -37,6 +49,9 @@ export const CANVA_LOGO_SETTINGS: TraceSettings = {
   segmentLength: 4,
   spliceThreshold: 45,
   upscale: false,
+  removeBackground: false,
+  removeEnclosed: false,
+  backgroundTolerance: null,
 }
 
 /** Whether two settings objects ask for the same trace. */

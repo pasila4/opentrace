@@ -15,6 +15,7 @@ use vtracer::optimize::{CleanupPass, OptimizerPass, QuantizePass};
 use vtracer::svg::SvgWriter;
 use vtracer::{CancelToken, SegmentKey, Segmentation};
 
+use crate::background;
 use crate::cleaner::{self, SvgStats};
 use crate::error::TraceError;
 use crate::raster::{self, Prepared};
@@ -46,6 +47,27 @@ pub struct TraceOutput {
     pub image: ImageMeta,
     /// True when the image was too large and a reduced copy was traced.
     pub downscaled: bool,
+    /// What background removal did for this trace.
+    pub background: Background,
+}
+
+/// What background removal did for a trace.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum Background {
+    /// The settings did not ask for removal.
+    NotRequested,
+    /// The backdrop was cleared before tracing.
+    Removed {
+        /// The backdrop colour that was found, as `#RRGGBB`.
+        color: String,
+        /// The tolerance that was used: the one asked for, or the measured one.
+        tolerance: u8,
+    },
+    /// The image has transparency of its own, so it was left as it is.
+    AlreadyTransparent,
+    /// The border of the image has no dominant colour, so there is no flat backdrop to remove.
+    NotFound,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -70,13 +92,40 @@ pub struct LoadedImage {
     /// The 2x copy, made the first time the upscale is switched on.
     doubled: Option<RgbaImage>,
     meta: ImageMeta,
+    /// The last background removal, kept so that only a change to its own settings redoes it.
+    removal: Option<CachedRemoval>,
     segmentation: Option<CachedSegmentation>,
+}
+
+/// The background removal settings a result depends on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RemovalKey {
+    enclosed: bool,
+    tolerance: Option<u8>,
+}
+
+/// The outcome of removing the background with one set of settings.
+struct CachedRemoval {
+    key: RemovalKey,
+    /// `None` when the image has no flat backdrop.
+    cleared: Option<ClearedImage>,
+}
+
+/// The image to trace once its backdrop is cleared, in place of `base` and `doubled`.
+struct ClearedImage {
+    /// Alpha-cut, and reduced if the original was too large.
+    base: RgbaImage,
+    doubled: Option<RgbaImage>,
+    color: [u8; 3],
+    tolerance: u8,
 }
 
 /// A segmentation and what it was made from.
 struct CachedSegmentation {
     key: SegmentKey,
     upscaled: bool,
+    /// The removal the traced pixels came from; `None` when they are the image's own.
+    removal: Option<RemovalKey>,
     prepared: Prepared,
     segmentation: Segmentation,
 }
@@ -129,6 +178,7 @@ impl LoadedImage {
                 has_transparency,
                 can_upscale: raster::can_upscale(width, height),
             },
+            removal: None,
             segmentation: None,
         }
     }
@@ -185,9 +235,18 @@ impl LoadedImage {
         cancel: &CancelToken,
     ) -> Result<TraceOutput, TraceError> {
         let started = Instant::now();
-        let base = self.base.as_ref().unwrap_or(&self.original);
+        let background = self.remove_background(settings);
+        let removal = self.removal.as_mut().filter(|_| matches!(background, Background::Removed { .. }));
+        let removal_key = removal.as_ref().map(|removal| removal.key);
+        let (base, doubled) = match removal.and_then(|removal| removal.cleared.as_mut()) {
+            Some(cleared) => (&cleared.base, &mut cleared.doubled),
+            None => (self.base.as_ref().unwrap_or(&self.original), &mut self.doubled),
+        };
         if base.pixels().all(|pixel| pixel[3] == 0) {
-            return Err(TraceError::FullyTransparent);
+            return Err(match removal_key {
+                Some(_) => TraceError::NothingLeft,
+                None => TraceError::FullyTransparent,
+            });
         }
         let config = settings.to_config();
         let mut pipeline = config.build()?;
@@ -205,17 +264,20 @@ impl LoadedImage {
         if self
             .segmentation
             .as_ref()
-            .is_none_or(|cached| cached.key != key || cached.upscaled != upscaled)
+            .is_none_or(|cached| {
+                cached.key != key || cached.upscaled != upscaled || cached.removal != removal_key
+            })
         {
             let source = if upscaled {
-                self.doubled.get_or_insert_with(|| raster::upscale_2x(base))
+                doubled.get_or_insert_with(|| raster::upscale_2x(base))
             } else {
                 base
             };
             let black_and_white = settings.color_mode == ColorMode::Bw;
             let (pixels, prepared) = raster::trace_pixels(source, black_and_white);
             let segmentation = pipeline.segment_with_progress(&pixels, cancel, &mut |_| {})?;
-            self.segmentation = Some(CachedSegmentation { key, upscaled, prepared, segmentation });
+            self.segmentation =
+                Some(CachedSegmentation { key, upscaled, removal: removal_key, prepared, segmentation });
         }
         let cached = self.segmentation.as_ref().expect("segmentation was just cached");
         let mut doc = pipeline.finish_with_progress(&cached.segmentation, cancel, &mut |_| {})?;
@@ -239,7 +301,43 @@ impl LoadedImage {
             },
             image: self.meta.clone(),
             downscaled: self.downscaled,
+            background,
         })
+    }
+
+    /// Removes the background if `settings` ask for it and the image allows it, reusing the last
+    /// removal when its settings have not changed, and says what was done.
+    fn remove_background(&mut self, settings: &TraceSettings) -> Background {
+        if !settings.remove_background {
+            return Background::NotRequested;
+        }
+        if self.meta.has_transparency {
+            return Background::AlreadyTransparent;
+        }
+        let key = RemovalKey {
+            enclosed: settings.remove_enclosed,
+            tolerance: settings.background_tolerance.map(|tolerance| tolerance.min(background::MAX_TOLERANCE)),
+        };
+        if self.removal.as_ref().is_none_or(|cached| cached.key != key) {
+            // Removal works on the original's own pixels; any size reduction comes after it.
+            let cleared = background::remove(&self.original, key.enclosed, key.tolerance).map(|removed| {
+                let reduced = raster::fit_for_tracing(&removed.image);
+                ClearedImage {
+                    base: reduced.unwrap_or(removed.image),
+                    doubled: None,
+                    color: removed.color,
+                    tolerance: removed.tolerance,
+                }
+            });
+            self.removal = Some(CachedRemoval { key, cleared });
+        }
+        match self.removal.as_ref().and_then(|cached| cached.cleared.as_ref()) {
+            Some(ClearedImage { color: [red, green, blue], tolerance, .. }) => Background::Removed {
+                color: format!("#{red:02X}{green:02X}{blue:02X}"),
+                tolerance: *tolerance,
+            },
+            None => Background::NotFound,
+        }
     }
 }
 

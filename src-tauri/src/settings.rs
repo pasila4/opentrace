@@ -54,6 +54,15 @@ pub struct TraceSettings {
     pub splice_threshold: i32,
     /// Trace a copy enlarged 2x with Lanczos3. Ignored for images over 2048 px on the longest side.
     pub upscale: bool,
+    /// Clear the flat backdrop of an opaque image before tracing. Has no effect on an image
+    /// that already has transparency, or one whose border has no dominant colour.
+    pub remove_background: bool,
+    /// Also clear backdrop-coloured areas the shapes surround, such as the inside of an "O".
+    /// Only used when `remove_background` is on.
+    pub remove_enclosed: bool,
+    /// `None` measures the tolerance from the image, between 4 and 40; otherwise 0–64, the
+    /// largest difference in any colour channel (of 255) that still counts as backdrop.
+    pub background_tolerance: Option<u8>,
 }
 
 impl Default for TraceSettings {
@@ -72,6 +81,9 @@ impl Default for TraceSettings {
             segment_length: 4.0,
             splice_threshold: 45,
             upscale: false,
+            remove_background: false,
+            remove_enclosed: false,
+            background_tolerance: None,
         }
     }
 }

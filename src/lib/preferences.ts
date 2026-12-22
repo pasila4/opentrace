@@ -1,7 +1,7 @@
 /**
- * What the app remembers between launches: the last preset, view mode, canvas background and
- * the theme the user chose.
- * Images, trace settings and palette edits are deliberately not here.
+ * What the app remembers between launches: the last preset, view mode, canvas background, the
+ * theme the user chose and whether backgrounds are removed.
+ * Images, the other trace settings and palette edits are deliberately not here.
  *
  * To remember one more thing, add it to `Preferences` and give it a reader in `READERS`; the
  * compiler insists on both, and loading and saving follow from that table.
@@ -15,6 +15,8 @@ export interface Preferences {
   view: ViewPrefs
   /** The theme picked with the toggle; `null` until the user picks one, and the app follows the system setting. */
   theme: Theme | null
+  /** Whether "Remove background" was left on. The only trace setting that is remembered. */
+  removeBackground: boolean
 }
 
 /** The part of `localStorage` preferences need. */
@@ -51,6 +53,7 @@ const READERS: { [K in keyof Preferences]: (saved: unknown) => Preferences[K] } 
   presetId: (saved) => (isPresetId(saved) ? saved : DEFAULT_PRESET_ID),
   view: readView,
   theme: (saved) => (isTheme(saved) ? saved : null),
+  removeBackground: (saved) => saved === true,
 }
 
 const KEYS = Object.keys(READERS) as (keyof Preferences)[]

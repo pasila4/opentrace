@@ -16,6 +16,8 @@ pub enum TraceError {
     NoImage,
     /// No pixel is opaque enough to survive the alpha cut.
     FullyTransparent,
+    /// Background removal cleared every pixel.
+    NothingLeft,
     /// The trace was superseded by a newer request.
     Cancelled,
     /// The tracer or the SVG cleaner failed.
@@ -42,6 +44,10 @@ impl fmt::Display for TraceError {
             Self::FullyTransparent => {
                 write!(f, "The image is fully transparent, so there is nothing to trace.")
             }
+            Self::NothingLeft => write!(
+                f,
+                "Removing the background left nothing to trace. Lower the tolerance or turn off Remove background."
+            ),
             Self::Cancelled => write!(f, "The trace was cancelled."),
             Self::Trace(detail) => write!(f, "Tracing failed: {detail}"),
         }
