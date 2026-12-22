@@ -9,12 +9,14 @@ import { StatusBar } from '@/components/StatusBar'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { UpscaleToggle } from '@/components/UpscaleToggle'
 import { Viewport } from '@/components/Viewport'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { useOriginalImage } from '@/hooks/useOriginalImage'
 import { usePaletteEdits } from '@/hooks/usePaletteEdits'
 import { errorMessage, loadImage, pickImage, traceImage, type TraceResult } from '@/lib/api'
 import { fileName } from '@/lib/files'
+import { downscaleNotice } from '@/lib/imageInfo'
 import { CANVA_LOGO_SETTINGS } from '@/lib/settings'
 import { DEFAULT_VIEW_PREFS, type ViewPrefs } from '@/lib/viewPrefs'
 
@@ -27,6 +29,7 @@ export default function App() {
   const [traced, setTraced] = useState<Traced | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [upscale, setUpscale] = useState(false)
   // Only the most recent request may change what is on screen.
   const latestRequest = useRef(0)
   // Names the image on screen. It changes only when a different image is loaded, never on a retrace.
@@ -45,9 +48,11 @@ export default function App() {
     setError(null)
     try {
       await loadImage(path)
-      const result = await traceImage(CANVA_LOGO_SETTINGS)
+      const result = await traceImage({ ...CANVA_LOGO_SETTINGS, upscale: false })
       if (request !== latestRequest.current) return
       setTraced({ name: fileName(path), result })
+      setUpscale(false)
+      if (result.downscaled) toast.info(downscaleNotice(result.image))
       setImageId(request)
       clearEdits()
     } catch (reason) {
@@ -59,6 +64,24 @@ export default function App() {
       if (request === latestRequest.current) setBusy(false)
     }
   }, [clearEdits])
+
+  // Retraces the open image with the 2x upscale switched on or off.
+  const changeUpscale = useCallback(async (next: boolean) => {
+    const request = ++latestRequest.current
+    setUpscale(next)
+    setBusy(true)
+    try {
+      const result = await traceImage({ ...CANVA_LOGO_SETTINGS, upscale: next })
+      if (request !== latestRequest.current) return
+      setTraced((current) => (current === null ? current : { ...current, result }))
+    } catch (reason) {
+      if (request !== latestRequest.current) return
+      setUpscale(!next)
+      toast.error(errorMessage(reason))
+    } finally {
+      if (request === latestRequest.current) setBusy(false)
+    }
+  }, [])
 
   const chooseImage = useCallback(async () => {
     try {
@@ -77,12 +100,20 @@ export default function App() {
         <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-card px-4">
           <img src="/favicon.svg" alt="" className="h-6 w-6" />
           <h1 className="text-sm font-semibold tracking-wide">OpenTrace</h1>
+          <div className="ml-auto">
+            {traced !== null && (
+              <UpscaleToggle
+                checked={upscale}
+                available={traced.result.image.canUpscale}
+                onCheckedChange={(next) => void changeUpscale(next)}
+              />
+            )}
+          </div>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 variant="outline"
                 size="sm"
-                className="ml-auto"
                 onClick={() => void chooseImage()}
                 disabled={busy}
               >
