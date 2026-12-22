@@ -1,6 +1,7 @@
-import { ChevronRight, CircleHelp, LoaderCircle, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react'
+import { ChevronRight, LoaderCircle, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { HelpLabel } from '@/components/HelpLabel'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -80,7 +81,8 @@ export function ControlPanel({ tuning, busy, error, canRetrace, onRetrace, onRes
           <Tooltip>
             <TooltipTrigger asChild>
               <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-sm py-1 text-sm font-medium text-secondary-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-                <ChevronRight className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-90" aria-hidden />
+                {/* Keyed off `aria-expanded`: as a tooltip trigger the button carries the tooltip's `data-state`. */}
+                <ChevronRight className="h-3.5 w-3.5 transition-transform group-aria-expanded:rotate-90" aria-hidden />
                 Advanced
               </CollapsibleTrigger>
             </TooltipTrigger>
@@ -136,30 +138,6 @@ function ControlRow({ control, tuning }: { control: Control; tuning: TraceTuning
     <ChoiceRow control={control} tuning={tuning} />
   ) : (
     <RangeRow control={control} tuning={tuning} />
-  )
-}
-
-/** A control's name; hovering or focusing it explains the control in plain language. */
-function HelpLabel({ label, tooltip, className }: { label: string; tooltip: string; className?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          className={cn(
-            'flex cursor-help items-center gap-1.5 rounded-sm text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-            className,
-          )}
-        >
-          {label}
-          <CircleHelp className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-          <span className="sr-only">: {tooltip}</span>
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="left" className="max-w-64 leading-relaxed">
-        {tooltip}
-      </TooltipContent>
-    </Tooltip>
   )
 }
 

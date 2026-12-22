@@ -25,7 +25,10 @@ export function otherTheme(theme: Theme): Theme {
 /** Must equal the `--brand` variable of each theme in `src/index.css`; a test holds them together. */
 const OUTLINE_COLORS: Record<Theme, string> = { light: '#2563EB', dark: '#60A5FA' }
 
-/** The stroke of the outline view: the theme's accent colour. */
+/**
+ * The outline view's stroke for a surface of `theme`: that theme's accent colour. Which surface
+ * is behind the outline depends on the canvas background; see `outlineStroke` in `viewPrefs.ts`.
+ */
 export function outlineColor(theme: Theme): string {
   return OUTLINE_COLORS[theme]
 }

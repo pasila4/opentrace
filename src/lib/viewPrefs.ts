@@ -4,6 +4,9 @@
  * through the functions here. Zoom, pan and the split position are not preferences.
  */
 
+import { contrastRatio } from '@/lib/contrast'
+import { outlineColor, type Theme } from '@/lib/theme'
+
 export type ViewMode = 'split' | 'side-by-side' | 'svg' | 'outline'
 
 export type BackgroundKind = 'checkerboard' | 'dark' | 'light' | 'custom'
@@ -84,5 +87,28 @@ export function backgroundStyle(background: CanvasBackground): BackgroundStyle {
         backgroundImage: `repeating-conic-gradient(${CHECKER_B} 0% 25%, ${CHECKER_A} 0% 50%)`,
         backgroundSize: '16px 16px',
       }
+  }
+}
+
+/**
+ * The stroke of the outline view on `background`: the brand stroke made for the surface actually
+ * behind the lines, which is not always the theme's. The checkerboard is painted by the theme and
+ * so follows it; the dark and light backgrounds are the same in both themes; a custom colour gets
+ * whichever of the two strokes stands out more against it.
+ */
+export function outlineStroke(background: CanvasBackground, theme: Theme): string {
+  switch (background.kind) {
+    case 'checkerboard':
+      return outlineColor(theme)
+    case 'dark':
+      return outlineColor('dark')
+    case 'light':
+      return outlineColor('light')
+    case 'custom': {
+      const onLight = contrastRatio(outlineColor('light'), background.customColor)
+      const onDark = contrastRatio(outlineColor('dark'), background.customColor)
+      if (onLight === null || onDark === null) return outlineColor(theme)
+      return outlineColor(onLight >= onDark ? 'light' : 'dark')
+    }
   }
 }

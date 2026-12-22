@@ -43,20 +43,25 @@ function reduce(state: PaletteEditState, action: StoredAction): PaletteEditState
  * Holds the user's palette edits and applies them to the traced SVG. The traced SVG is never
  * changed: the edited SVG is always derived from it and the edit list.
  *
- * `imageId` names the image `tracedSvg` was traced from. A new SVG for the same image is a
- * retrace, and the edits are replayed on it; an SVG for another image starts with no edits.
+ * `imageId` names the image `tracedSvg` was traced from and `traceId` the trace that returned it.
+ * Another trace of the same image is a retrace, and the edits are replayed on it, whether or not
+ * its SVG differs; a trace of another image starts with no edits.
  */
-export function usePaletteEdits(tracedSvg: string | null, imageId: number | null): PaletteEdits {
+export function usePaletteEdits(
+  tracedSvg: string | null,
+  imageId: number | null,
+  traceId: number | null,
+): PaletteEdits {
   const [stored, dispatch] = useReducer(reduce, NO_EDITS)
 
   // A new trace is taken into the list here, during render, so no render ever shows a new trace
   // with the old list. The effect below then stores that very result: the replay runs once.
   const state = useMemo(
     () =>
-      tracedSvg === null || imageId === null
+      tracedSvg === null || imageId === null || traceId === null
         ? stored
-        : reducePaletteEdits(stored, { type: 'traced', imageId, svg: tracedSvg }),
-    [stored, tracedSvg, imageId],
+        : reducePaletteEdits(stored, { type: 'traced', imageId, traceId, svg: tracedSvg }),
+    [stored, tracedSvg, imageId, traceId],
   )
   useEffect(() => {
     if (state !== stored) dispatch({ type: 'store', state })

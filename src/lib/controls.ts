@@ -62,7 +62,7 @@ export const MAIN_CONTROLS: readonly Control[] = [
     tooltip: 'Trace the image in full colour, or as a single black shape.',
     options: [
       { value: 'color', label: 'Colour', tooltip: 'Keeps the colours of the image.' },
-      { value: 'bw', label: 'B&W', tooltip: 'Dark areas become one black shape; light areas are left empty.' },
+      { value: 'bw', label: 'B&W', tooltip: 'Dark areas become black shapes and light areas are left empty. A mostly light logo on a transparent background is traced as its whole silhouette.' },
     ],
   },
   {

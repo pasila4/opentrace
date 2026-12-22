@@ -92,7 +92,7 @@ describe('LiveTrace', () => {
     traces[0].resolve(resultWith(3))
     await settle()
 
-    expect(live.getState()).toEqual({
+    expect(live.getState()).toMatchObject({
       traced: { imageId: 1, name: 'mark.png', result: resultWith(3) },
       busy: false,
       error: null,
@@ -186,7 +186,7 @@ describe('LiveTrace', () => {
     traces[1].reject('Tracing failed: out of shapes')
     await settle()
 
-    expect(live.getState()).toEqual({
+    expect(live.getState()).toMatchObject({
       traced: { imageId: 1, name: 'mark.png', result: resultWith(3) },
       busy: false,
       error: 'Tracing failed: out of shapes',
@@ -235,7 +235,7 @@ describe('LiveTrace', () => {
     await settle()
 
     expect(traces).toHaveLength(1)
-    expect(live.getState()).toEqual({
+    expect(live.getState()).toMatchObject({
       traced: { imageId: 1, name: 'mark.png', result: resultWith(3) },
       busy: false,
       error: '"notes.gif" is not a supported image.',
@@ -246,7 +246,7 @@ describe('LiveTrace', () => {
     traces[1].resolve(resultWith(2))
     await settle()
 
-    expect(live.getState().traced).toEqual({ imageId: 1, name: 'mark.png', result: resultWith(2) })
+    expect(live.getState().traced).toMatchObject({ imageId: 1, name: 'mark.png', result: resultWith(2) })
   })
 
   it('does not let a first image that failed to open enable tracing', async () => {
@@ -271,7 +271,7 @@ describe('LiveTrace', () => {
     traces[1].resolve(resultWith(5))
     await settle()
 
-    expect(live.getState().traced).toEqual({ imageId: 2, name: 'badge.webp', result: resultWith(5) })
+    expect(live.getState().traced).toMatchObject({ imageId: 2, name: 'badge.webp', result: resultWith(5) })
   })
 
   it('keeps the image id across retraces and changes it when the same file is opened again', async () => {
@@ -292,6 +292,21 @@ describe('LiveTrace', () => {
     await settle()
 
     expect(live.getState().traced?.imageId).toBe(2)
+  })
+
+  it('gives every trace its own number, even a retrace that returns the same SVG', async () => {
+    const { live, traces } = await opened()
+    const first = live.getState().traced?.traceId
+
+    live.update(withSpeckle(5))
+    await vi.advanceTimersByTimeAsync(250)
+    traces[1].resolve(resultWith(3))
+    await settle()
+
+    const second = live.getState().traced?.traceId
+    expect(first).toBeTypeOf('number')
+    expect(second).toBeTypeOf('number')
+    expect(second).not.toBe(first)
   })
 
   it('tells subscribers about every change until they unsubscribe', async () => {

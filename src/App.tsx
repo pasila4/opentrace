@@ -46,7 +46,7 @@ export default function App() {
   // `traced.result.svg` is the trace as the backend returned it; `palette.editedSvg` is that SVG
   // with the user's palette edits applied, and is what the preview shows. The edits belong to one
   // image: they are replayed on each retrace and forgotten when another image is traced.
-  const palette = usePaletteEdits(traced?.result.svg ?? null, imageId)
+  const palette = usePaletteEdits(traced?.result.svg ?? null, imageId, traced?.traceId ?? null)
   const { clearEdits } = palette
   // The current SVG, palette edits included, and its stats, worked out once for everything that
   // shows, checks or exports it. `null` while no image is traced.
@@ -189,7 +189,9 @@ export default function App() {
         )}
         {traced !== null && <StatusBar name={traced.name} result={traced.result} />}
       </div>
-      <Toaster position="bottom-right" />
+      {/* Bottom left of the viewport, above the export and status bars when they are shown: the one
+          corner of the window with no control in it. The bars are 3rem and 2.25rem high. */}
+      <Toaster position="bottom-left" offset={{ left: '1rem', bottom: traced === null ? '1rem' : '6.25rem' }} />
     </TooltipProvider>
   )
 }

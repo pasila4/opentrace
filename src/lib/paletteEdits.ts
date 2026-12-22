@@ -9,6 +9,8 @@
  *
  * The list belongs to one image. Each trace of that image is reported with `traced`: a retrace
  * replays the list on the new SVG (see `replayEdits`), and the trace of another image empties it.
+ * A trace is told from the one before it by its number, never by its SVG text: a retrace of a
+ * clean logo often returns the very same SVG, and is a retrace all the same.
  */
 
 import type { PaletteEdit } from '@/lib/palette'
@@ -28,8 +30,8 @@ export interface PaletteEditState {
   readonly edits: readonly PaletteEdit[]
   /** The recolour being picked right now, shown but not yet part of `edits`. */
   readonly draft: RecolorEdit | null
-  /** The trace the edits apply to: which image, and its SVG as traced. `null` before any trace. */
-  readonly basis: { readonly imageId: number; readonly svg: string } | null
+  /** The trace the edits apply to: which image, and which of its traces. `null` before any trace. */
+  readonly basis: { readonly imageId: number; readonly traceId: number } | null
   /** The outcome of the last retrace that had edits to replay; `null` when there was none. */
   readonly lastReplay: ReplayNote | null
 }
@@ -43,8 +45,11 @@ export type PaletteEditAction =
   | { type: 'apply'; edit: PaletteEdit }
   /** Forget every edit. */
   | { type: 'clear' }
-  /** The backend returned `svg` for image `imageId`: a first trace of that image or a retrace. */
-  | { type: 'traced'; imageId: number; svg: string }
+  /**
+   * Trace number `traceId` returned `svg` for image `imageId`: a first trace of that image or a
+   * retrace. Every trace has its own number.
+   */
+  | { type: 'traced'; imageId: number; traceId: number; svg: string }
 
 export const NO_EDITS: PaletteEditState = { edits: [], draft: null, basis: null, lastReplay: null }
 
@@ -69,9 +74,9 @@ export function reducePaletteEdits(state: PaletteEditState, action: PaletteEditA
     case 'clear':
       return { ...NO_EDITS, basis: state.basis }
     case 'traced': {
-      const basis = { imageId: action.imageId, svg: action.svg }
+      const basis = { imageId: action.imageId, traceId: action.traceId }
       if (state.basis === null || state.basis.imageId !== action.imageId) return { ...NO_EDITS, basis }
-      if (state.basis.svg === action.svg) return state
+      if (state.basis.traceId === action.traceId) return state
       const pending = allEdits(state)
       if (pending.length === 0) return { ...NO_EDITS, basis }
       const { edits, reapplied, dropped } = replayEdits(action.svg, pending)

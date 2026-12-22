@@ -146,7 +146,7 @@ describe.each(WAYS)('LiveTrace with $way', ({ load }) => {
     await wait()
 
     expect(traces).toHaveLength(1)
-    expect(live.getState()).toEqual({
+    expect(live.getState()).toMatchObject({
       traced: { imageId: 1, name: 'mark.png', result: resultWith(3) },
       busy: false,
       error: NOT_AN_IMAGE,

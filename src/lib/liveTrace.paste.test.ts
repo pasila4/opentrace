@@ -120,7 +120,7 @@ describe('LiveTrace paste', () => {
     live.paste(CANVA_LOGO_SETTINGS)
     await settle()
 
-    expect(live.getState()).toEqual({
+    expect(live.getState()).toMatchObject({
       traced: { imageId: 1, name: 'mark.png', result: resultWith(3) },
       busy: false,
       error: NO_IMAGE,
@@ -133,7 +133,7 @@ describe('LiveTrace paste', () => {
     await settle()
 
     expect(calls.slice(-2)).toEqual(['paste as 2', 'trace'])
-    expect(live.getState()).toEqual({
+    expect(live.getState()).toMatchObject({
       traced: { imageId: 1, name: 'mark.png', result: resultWith(2) },
       busy: false,
       error: null,
@@ -178,7 +178,12 @@ describe('LiveTrace paste', () => {
     function reportTrace(edits: PaletteEditState, live: LiveTrace): PaletteEditState {
       const traced = live.getState().traced
       if (traced === null) return edits
-      return reducePaletteEdits(edits, { type: 'traced', imageId: traced.imageId, svg: traced.result.svg })
+      return reducePaletteEdits(edits, {
+        type: 'traced',
+        imageId: traced.imageId,
+        traceId: traced.traceId,
+        svg: traced.result.svg,
+      })
     }
 
     async function openAndRecolor(live: LiveTrace, traces: ((result: TraceResult) => void)[]) {

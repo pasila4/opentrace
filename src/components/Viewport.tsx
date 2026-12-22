@@ -5,10 +5,9 @@ import { SplitDivider } from '@/components/SplitDivider'
 import { ViewportToolbar } from '@/components/ViewportToolbar'
 import { useTheme } from '@/hooks/useTheme'
 import { outlineSvg } from '@/lib/outline'
-import { svgDataUrl } from '@/lib/svg'
-import { outlineColor } from '@/lib/theme'
+import { fillBox, svgDataUrl } from '@/lib/svg'
 import { cn } from '@/lib/utils'
-import { backgroundStyle, type ViewPrefs } from '@/lib/viewPrefs'
+import { backgroundStyle, outlineStroke, type ViewPrefs } from '@/lib/viewPrefs'
 import {
   ACTUAL_SIZE,
   contentRect,
@@ -101,11 +100,14 @@ export function Viewport({
   const view = chosenView ?? fitView(imageSize, pane)
   const rect = contentRect(view, imageSize, pane)
 
-  // The outline is a copy drawn for the screen, stroked in the theme's accent. `svg` itself is never changed.
+  // The outline is a copy drawn for the screen, stroked in the brand accent that shows on the
+  // canvas background, and every copy is made to fill its box like the original. `svg` itself is
+  // never changed.
   const { theme } = useTheme()
+  const stroke = outlineStroke(prefs.background, theme)
   const vectorUrl = useMemo(
-    () => svgDataUrl(mode === 'outline' ? outlineSvg(svg, outlineColor(theme)) : svg),
-    [svg, mode, theme],
+    () => svgDataUrl(fillBox(mode === 'outline' ? outlineSvg(svg, stroke) : svg)),
+    [svg, mode, stroke],
   )
 
   // Measured before the first paint, so a new image appears already fitted.
@@ -121,8 +123,8 @@ export function Viewport({
 
   // Event handlers read the latest view and pane from here, so several events arriving between
   // two renders build on each other instead of on a stale view.
-  const live = useRef({ view, pane })
-  live.current = { view, pane }
+  const live = useRef({ view, pane, imageSize })
+  live.current = { view, pane, imageSize }
   const changeView = (change: (current: View) => View) => {
     const next = change(live.current.view)
     live.current = { ...live.current, view: next }
@@ -145,7 +147,9 @@ export function Viewport({
       const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE
       const deltaY = lines ? event.deltaY * 33 : event.deltaY
       const anchor = { x: x - currentPane.width / 2, y: y - currentPane.height / 2 }
-      const next = wheelZoom(live.current.view, deltaY, anchor)
+      // The wheel can zoom out as far as the fitted view, however small that is for a large image.
+      const fitZoom = fitView(live.current.imageSize, currentPane).zoom
+      const next = wheelZoom(live.current.view, deltaY, anchor, fitZoom)
       live.current = { ...live.current, view: next }
       setChosenView(next)
     }

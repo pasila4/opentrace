@@ -1,7 +1,5 @@
-import { useId } from 'react'
-
+import { HelpLabel } from '@/components/HelpLabel'
 import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { upscaleUnavailableNotice } from '@/lib/imageInfo'
 
 interface UpscaleToggleProps {
@@ -11,33 +9,29 @@ interface UpscaleToggleProps {
   onCheckedChange: (checked: boolean) => void
 }
 
+const LABEL = '2x upscale'
+
 /** The 2x upscale setting: trace an enlarged copy of a low-resolution logo for smoother curves. */
 export function UpscaleToggle({ checked, available, onCheckedChange }: UpscaleToggleProps) {
-  const id = useId()
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor={id}
-            className={available ? 'text-sm font-medium' : 'text-sm font-medium text-muted-foreground'}
-          >
-            2x upscale
-          </label>
-          <Switch
-            id={id}
-            className="ml-auto"
-            checked={available && checked}
-            disabled={!available}
-            onCheckedChange={onCheckedChange}
-          />
-        </div>
-      </TooltipTrigger>
-      <TooltipContent side="left" className="max-w-64 leading-relaxed">
-        {available
-          ? 'Enlarges the image to twice its size before tracing, which gives small or low-resolution logos smoother curves. The SVG keeps the original size.'
-          : upscaleUnavailableNotice()}
-      </TooltipContent>
-    </Tooltip>
+    <div className="flex items-center gap-2">
+      {/* The label stays live while the switch is unavailable, so its tooltip can say why. */}
+      <HelpLabel
+        label={LABEL}
+        className={available ? undefined : 'text-muted-foreground'}
+        tooltip={
+          available
+            ? 'Enlarges the image to twice its size before tracing, which gives small or low-resolution logos smoother curves. The SVG keeps the original size.'
+            : upscaleUnavailableNotice()
+        }
+      />
+      <Switch
+        aria-label={LABEL}
+        className="ml-auto"
+        checked={available && checked}
+        disabled={!available}
+        onCheckedChange={onCheckedChange}
+      />
+    </div>
   )
 }

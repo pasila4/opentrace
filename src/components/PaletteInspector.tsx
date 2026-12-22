@@ -77,13 +77,14 @@ export function PaletteInspector({
             <li key={row.key} className="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-muted/50">
               <Tooltip>
                 <TooltipTrigger asChild>
+                  {/* The border is the control grey, which shows on both themes whatever the swatch colour. */}
                   <input
                     type="color"
                     value={row.hex.toLowerCase()}
                     onChange={(event) => onPreviewRecolor(row.key, event.target.value)}
                     onBlur={onCommitRecolor}
                     aria-label={`Recolour ${row.hex}`}
-                    className="h-6 w-6 shrink-0 cursor-pointer appearance-none rounded border border-border bg-transparent p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [&::-moz-color-swatch]:rounded-sm [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-sm [&::-webkit-color-swatch]:border-0"
+                    className="h-6 w-6 shrink-0 cursor-pointer appearance-none rounded border border-control bg-transparent p-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [&::-moz-color-swatch]:rounded-sm [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-sm [&::-webkit-color-swatch]:border-0"
                   />
                 </TooltipTrigger>
                 <TooltipContent>Pick a new colour for every shape of this colour</TooltipContent>

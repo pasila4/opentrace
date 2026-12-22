@@ -8,6 +8,15 @@ export function svgDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
+/**
+ * A copy of `svg` for the screen that fills the box it is drawn in exactly, the way a raster
+ * image does. Without it an SVG in an `<img>` keeps its own aspect ratio, and a browser that
+ * snaps a very small box to whole pixels then draws it narrower than the original beside it.
+ */
+export function fillBox(svg: string): string {
+  return svg.replace(/<svg\b(?![^>]*\bpreserveAspectRatio=)/, '<svg preserveAspectRatio="none"')
+}
+
 /** One `<path>` element of an SVG. */
 export interface SvgPath {
   /** The element's text, together with the line break that follows it. */

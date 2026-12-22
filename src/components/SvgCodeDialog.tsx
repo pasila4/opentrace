@@ -1,5 +1,5 @@
 import { Code, Copy } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -60,10 +60,28 @@ interface SvgCodeDialogProps {
 
 /** A button that opens the raw SVG code, syntax highlighted, in a dialog. */
 export function SvgCodeDialog({ svg, stats, onCopy }: SvgCodeDialogProps) {
+  // A closing dialog hands the focus back to this button. A tooltip opens on focus, so without
+  // this it would pop up again over the export bar and stay until the focus moved elsewhere.
+  // Focus that the user moves here with the keyboard still opens it.
+  const focusReturning = useRef(false)
+  const returnFocusQuietly = () => {
+    focusReturning.current = true
+    // The dialog moves the focus right after this handler; if it has nowhere to move it, forget.
+    queueMicrotask(() => {
+      focusReturning.current = false
+    })
+  }
+
   return (
     <Dialog>
       <Tooltip>
-        <TooltipTrigger asChild>
+        <TooltipTrigger
+          asChild
+          onFocus={(event) => {
+            // Radix leaves the tooltip closed when its trigger's focus event is prevented.
+            if (focusReturning.current) event.preventDefault()
+          }}
+        >
           <DialogTrigger asChild>
             <Button variant="ghost" size="sm">
               <Code aria-hidden />
@@ -73,7 +91,7 @@ export function SvgCodeDialog({ svg, stats, onCopy }: SvgCodeDialogProps) {
         </TooltipTrigger>
         <TooltipContent>Show the SVG code that will be exported</TooltipContent>
       </Tooltip>
-      <DialogContent className="max-w-4xl">
+      <DialogContent className="max-w-4xl" onCloseAutoFocus={returnFocusQuietly}>
         <DialogHeader>
           <DialogTitle>SVG code</DialogTitle>
           <DialogDescription className="font-mono text-xs">

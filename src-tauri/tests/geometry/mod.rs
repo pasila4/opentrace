@@ -65,6 +65,34 @@ pub fn bounds_of_all(svg: &str) -> Bounds {
     bounds
 }
 
+/// The box around each path in the document, in document order.
+pub fn bounds_of_each(svg: &str) -> Vec<Bounds> {
+    let doc = roxmltree::Document::parse(svg).expect("well-formed SVG");
+    doc.root_element()
+        .children()
+        .filter(|node| node.is_element())
+        .map(|node| {
+            let mut bounds = Bounds::EMPTY;
+            walk(node.attribute("d").expect("path data"), |x, y| bounds.include(x, y));
+            bounds
+        })
+        .collect()
+}
+
+/// How many subpaths each path in the document has, in document order. A shape with one hole
+/// has two.
+pub fn subpath_counts(svg: &str) -> Vec<usize> {
+    let doc = roxmltree::Document::parse(svg).expect("well-formed SVG");
+    doc.root_element()
+        .children()
+        .filter(|node| node.is_element())
+        .map(|node| {
+            let d = node.attribute("d").expect("path data");
+            d.chars().filter(|c| matches!(c, 'M' | 'm')).count()
+        })
+        .collect()
+}
+
 enum Token {
     Command(char),
     Number(f64),
