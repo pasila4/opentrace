@@ -1,0 +1,92 @@
+import { Code, Copy } from 'lucide-react'
+import { useMemo } from 'react'
+
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { highlightSvg, type SvgTokenKind } from '@/lib/highlight'
+import { formatKb, svgStats } from '@/lib/stats'
+
+const TOKEN_CLASS: Record<SvgTokenKind, string> = {
+  punctuation: 'text-muted-foreground',
+  tag: 'text-primary',
+  attribute: 'text-sky-300',
+  value: 'text-amber-200',
+  color: 'text-fuchsia-300',
+  comment: 'italic text-muted-foreground',
+  text: '',
+}
+
+/** The highlighted code. Tokenising happens only while the dialog is open, because this mounts with it. */
+function HighlightedSvg({ svg }: { svg: string }) {
+  const tokens = useMemo(() => highlightSvg(svg), [svg])
+  return (
+    <pre
+      tabIndex={0}
+      aria-label="SVG code"
+      className="max-h-[65vh] min-w-0 overflow-auto rounded-md border bg-background p-4 font-mono text-xs leading-5 text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+    >
+      <code>
+        {tokens.map((token, index) =>
+          token.kind === 'text' ? (
+            token.text
+          ) : (
+            <span key={index} className={TOKEN_CLASS[token.kind]}>
+              {token.text}
+            </span>
+          ),
+        )}
+      </code>
+    </pre>
+  )
+}
+
+interface SvgCodeDialogProps {
+  /** The current SVG text: exactly what Save writes and Copy copies. */
+  svg: string
+  onCopy: () => void
+}
+
+/** A button that opens the raw SVG code, syntax highlighted, in a dialog. */
+export function SvgCodeDialog({ svg, onCopy }: SvgCodeDialogProps) {
+  const stats = svgStats(svg)
+  return (
+    <Dialog>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DialogTrigger asChild>
+            <Button variant="ghost" size="sm">
+              <Code aria-hidden />
+              View code
+            </Button>
+          </DialogTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Show the SVG code that will be exported</TooltipContent>
+      </Tooltip>
+      <DialogContent className="max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>SVG code</DialogTitle>
+          <DialogDescription className="font-mono text-xs">
+            {formatKb(stats.bytes)} · {stats.paths} {stats.paths === 1 ? 'path' : 'paths'} · {stats.colors}{' '}
+            {stats.colors === 1 ? 'colour' : 'colours'}
+          </DialogDescription>
+        </DialogHeader>
+        <HighlightedSvg svg={svg} />
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={onCopy}>
+            <Copy aria-hidden />
+            Copy code
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

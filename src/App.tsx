@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { DropZone } from '@/components/DropZone'
+import { ExportBar } from '@/components/ExportBar'
 import { PreviewCanvas } from '@/components/PreviewCanvas'
 import { StatusBar } from '@/components/StatusBar'
 import { Button } from '@/components/ui/button'
@@ -91,6 +92,10 @@ export default function App() {
           )}
         </main>
 
+        {traced !== null && (
+          // `svg` is the current SVG text: stats, save, copy and the code view all follow it.
+          <ExportBar name={traced.name} svg={traced.result.svg} traceMs={traced.result.stats.traceMs} />
+        )}
         {traced !== null && <StatusBar name={traced.name} result={traced.result} />}
       </div>
       <Toaster position="bottom-right" />
