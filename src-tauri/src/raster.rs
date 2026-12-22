@@ -22,6 +22,10 @@ type Rgba16Image = image::ImageBuffer<Rgba<u16>, Vec<u16>>;
 
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
 const WHITE: [u8; 4] = [255, 255, 255, 255];
+const BLACK: [u8; 4] = [0, 0, 0, 255];
+
+/// vtracer's black-and-white mode traces the pixels whose mean channel value is below this.
+const BW_THRESHOLD: u32 = 128;
 
 /// True when any pixel is not fully opaque.
 pub fn has_transparency(image: &RgbaImage) -> bool {
@@ -107,7 +111,8 @@ pub struct Prepared {
 /// to key by sampling a few rows, the first among them, so that row makes keying certain; the
 /// keyed pixels are then discarded and never become a path or take a slot of the colour cap.
 /// In black-and-white mode there is no keying, so the background is painted white, which that
-/// mode never traces.
+/// mode never traces. If that leaves nothing dark enough to trace, the opaque pixels are painted
+/// black, so a light logo on a transparent background still gives its silhouette.
 pub fn trace_pixels(image: &RgbaImage, black_and_white: bool) -> (ColorImage, Prepared) {
     let (width, height) = (image.width() as usize, image.height() as usize);
     let has_background = image.pixels().any(|pixel| pixel[3] == 0);
@@ -116,10 +121,19 @@ pub fn trace_pixels(image: &RgbaImage, black_and_white: bool) -> (ColorImage, Pr
         return (ColorImage { pixels, width, height }, Prepared { top_padding: 0 });
     }
     if black_and_white {
+        // Black-and-white mode traces the pixels darker than vtracer's threshold. A logo with
+        // none (white or yellow on transparency) would come out empty, so its opaque pixels are
+        // traced as one silhouette instead.
+        let is_dark = |pixel: &[u8]| {
+            (u32::from(pixel[0]) + u32::from(pixel[1]) + u32::from(pixel[2])) / 3 < BW_THRESHOLD
+        };
         let mut pixels = image.as_raw().clone();
+        let silhouette = !pixels.chunks_exact(4).any(|pixel| pixel[3] != 0 && is_dark(pixel));
         for pixel in pixels.chunks_exact_mut(4) {
             if pixel[3] == 0 {
                 pixel.copy_from_slice(&WHITE);
+            } else if silhouette {
+                pixel.copy_from_slice(&BLACK);
             }
         }
         return (ColorImage { pixels, width, height }, Prepared { top_padding: 0 });
