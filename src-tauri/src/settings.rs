@@ -52,6 +52,8 @@ pub struct TraceSettings {
     pub segment_length: f64,
     /// 0–180 degrees.
     pub splice_threshold: i32,
+    /// Trace a copy enlarged 2x with Lanczos3. Ignored for images over 2048 px on the longest side.
+    pub upscale: bool,
 }
 
 impl Default for TraceSettings {
@@ -69,6 +71,7 @@ impl Default for TraceSettings {
             corner_threshold: 60,
             segment_length: 4.0,
             splice_threshold: 45,
+            upscale: false,
         }
     }
 }

@@ -5,12 +5,20 @@
 //! the app decides what is background itself, with a fixed cutoff, and hands vtracer an image in
 //! which that decision cannot be missed.
 
-use image::RgbaImage;
+use image::{Rgba, RgbaImage};
+use image::imageops::{self, FilterType};
 use vtracer::ColorImage;
 use vtracer::ir::{PathCmd, VectorDoc};
 
 /// Pixels with alpha below this are background; the rest are traced as fully opaque.
 pub const ALPHA_CUTOFF: u8 = 128;
+
+/// Images longer than this on their longest side are traced from a reduced copy.
+pub const MAX_TRACE_SIDE: u32 = 4096;
+/// The 2x upscale is unavailable for images longer than this on their longest side.
+pub const MAX_UPSCALE_SIDE: u32 = 2048;
+
+type Rgba16Image = image::ImageBuffer<Rgba<u16>, Vec<u16>>;
 
 const CLEAR: [u8; 4] = [0, 0, 0, 0];
 const WHITE: [u8; 4] = [255, 255, 255, 255];
@@ -30,6 +38,60 @@ pub fn cut_alpha(image: &mut RgbaImage) {
             pixel[3] = 255;
         }
     }
+}
+
+/// True when an image of this size may be traced at 2x.
+pub fn can_upscale(width: u32, height: u32) -> bool {
+    width.max(height) <= MAX_UPSCALE_SIDE
+}
+
+/// Shrinks an alpha-cut image so its longest side is [`MAX_TRACE_SIDE`], keeping its proportions.
+/// Returns `None` when the image already fits.
+pub fn fit_for_tracing(image: &RgbaImage) -> Option<RgbaImage> {
+    let longest = image.width().max(image.height());
+    if longest <= MAX_TRACE_SIDE {
+        return None;
+    }
+    let shrink = |side: u32| {
+        let scaled = (u64::from(side) * u64::from(MAX_TRACE_SIDE) + u64::from(longest) / 2)
+            / u64::from(longest);
+        scaled.max(1) as u32
+    };
+    Some(resize(image, shrink(image.width()), shrink(image.height()), FilterType::Triangle))
+}
+
+/// Enlarges an alpha-cut image 2x with Lanczos3.
+pub fn upscale_2x(image: &RgbaImage) -> RgbaImage {
+    resize(image, image.width() * 2, image.height() * 2, FilterType::Lanczos3)
+}
+
+/// Resizes an alpha-cut image and applies the cut again, so the result is alpha-cut too.
+///
+/// An opaque image is resampled as it is. One with a background is resampled premultiplied (the
+/// background counts as nothing rather than as black) and each pixel is divided by its resampled
+/// alpha afterwards, so an edge pixel gets the colour of the shape it belongs to, never a blend
+/// with the background. That is done in 16 bits with opaque at half range, because Lanczos
+/// overshoots next to a hard edge: colour and alpha overshoot together and cancel out in the
+/// division, but only if neither was clipped on the way.
+fn resize(image: &RgbaImage, width: u32, height: u32, filter: FilterType) -> RgbaImage {
+    if image.pixels().all(|pixel| pixel[3] == 255) {
+        return imageops::resize(image, width, height, filter);
+    }
+    const SHIFT: u32 = 7;
+    const CUTOFF: u32 = (ALPHA_CUTOFF as u32) << SHIFT;
+    let premultiplied = Rgba16Image::from_fn(image.width(), image.height(), |x, y| {
+        // The alpha cut left every pixel either clear black or opaque, so this is premultiplied.
+        Rgba(image.get_pixel(x, y).0.map(|channel| u16::from(channel) << SHIFT))
+    });
+    let resized = imageops::resize(&premultiplied, width, height, filter);
+    RgbaImage::from_fn(width, height, |x, y| {
+        let [red, green, blue, alpha] = resized.get_pixel(x, y).0.map(u32::from);
+        if alpha < CUTOFF {
+            return Rgba(CLEAR);
+        }
+        let straight = |channel: u32| ((channel * 255 + alpha / 2) / alpha).min(255) as u8;
+        Rgba([straight(red), straight(green), straight(blue), 255])
+    })
 }
 
 /// How the traced pixels differ from the alpha-cut image they were made from.

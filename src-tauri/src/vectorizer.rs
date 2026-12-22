@@ -32,6 +32,8 @@ pub struct ImageMeta {
     pub file_size: u64,
     /// True when any pixel of the original is not fully opaque.
     pub has_transparency: bool,
+    /// False when the image is too large for the 2x upscale.
+    pub can_upscale: bool,
 }
 
 /// What a trace returns to the frontend.
@@ -41,6 +43,8 @@ pub struct TraceOutput {
     pub svg: String,
     pub stats: TraceStats,
     pub image: ImageMeta,
+    /// True when the image was too large and a reduced copy was traced.
+    pub downscaled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -56,8 +60,11 @@ pub struct TraceStats {
 
 /// A decoded image kept between traces.
 pub struct LoadedImage {
-    /// The image after the alpha cut.
+    /// The image after the alpha cut, reduced if the original was too large to trace as it is.
     base: RgbaImage,
+    downscaled: bool,
+    /// The 2x copy, made the first time the upscale is switched on.
+    doubled: Option<RgbaImage>,
     meta: ImageMeta,
     segmentation: Option<CachedSegmentation>,
 }
@@ -65,6 +72,7 @@ pub struct LoadedImage {
 /// A segmentation and what it was made from.
 struct CachedSegmentation {
     key: SegmentKey,
+    upscaled: bool,
     prepared: Prepared,
     segmentation: Segmentation,
 }
@@ -78,9 +86,19 @@ impl LoadedImage {
         let (width, height) = base.dimensions();
         let has_transparency = raster::has_transparency(&base);
         raster::cut_alpha(&mut base);
+        let reduced = raster::fit_for_tracing(&base);
+        let downscaled = reduced.is_some();
         Ok(Self {
-            base,
-            meta: ImageMeta { width, height, file_size: bytes.len() as u64, has_transparency },
+            base: reduced.unwrap_or(base),
+            downscaled,
+            doubled: None,
+            meta: ImageMeta {
+                width,
+                height,
+                file_size: bytes.len() as u64,
+                has_transparency,
+                can_upscale: raster::can_upscale(width, height),
+            },
             segmentation: None,
         })
     }
@@ -130,11 +148,21 @@ impl LoadedImage {
         }
 
         let key = config.segment_key();
-        if self.segmentation.as_ref().is_none_or(|cached| cached.key != key) {
+        let upscaled = settings.upscale && self.meta.can_upscale;
+        if self
+            .segmentation
+            .as_ref()
+            .is_none_or(|cached| cached.key != key || cached.upscaled != upscaled)
+        {
+            let source = if upscaled {
+                self.doubled.get_or_insert_with(|| raster::upscale_2x(&self.base))
+            } else {
+                &self.base
+            };
             let black_and_white = settings.color_mode == ColorMode::Bw;
-            let (pixels, prepared) = raster::trace_pixels(&self.base, black_and_white);
+            let (pixels, prepared) = raster::trace_pixels(source, black_and_white);
             let segmentation = pipeline.segment_with_progress(&pixels, cancel, &mut |_| {})?;
-            self.segmentation = Some(CachedSegmentation { key, prepared, segmentation });
+            self.segmentation = Some(CachedSegmentation { key, upscaled, prepared, segmentation });
         }
         let cached = self.segmentation.as_ref().expect("segmentation was just cached");
         let mut doc = pipeline.finish_with_progress(&cached.segmentation, cancel, &mut |_| {})?;
@@ -157,6 +185,7 @@ impl LoadedImage {
                 trace_ms: started.elapsed().as_millis() as u64,
             },
             image: self.meta.clone(),
+            downscaled: self.downscaled,
         })
     }
 }
