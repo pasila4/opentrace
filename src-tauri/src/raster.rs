@@ -24,8 +24,15 @@ const CLEAR: [u8; 4] = [0, 0, 0, 0];
 const WHITE: [u8; 4] = [255, 255, 255, 255];
 const BLACK: [u8; 4] = [0, 0, 0, 255];
 
-/// vtracer's black-and-white mode traces the pixels whose mean channel value is below this.
-const BW_THRESHOLD: u32 = 128;
+/// In black-and-white mode a pixel is dark when its luma is below this, the midpoint.
+const DARK_LUMA: u32 = 128;
+
+/// True when a pixel's Rec. 601 luma is below the midpoint. A saturated mid blue or red is dark
+/// by this measure, as it is to the eye, though the mean of its channels is not.
+fn is_dark(pixel: &[u8]) -> bool {
+    let luma = 299 * u32::from(pixel[0]) + 587 * u32::from(pixel[1]) + 114 * u32::from(pixel[2]);
+    luma < DARK_LUMA * 1000
+}
 
 /// True when any pixel is not fully opaque.
 pub fn has_transparency(image: &RgbaImage) -> bool {
@@ -110,38 +117,55 @@ pub struct Prepared {
 /// In colour mode an image with any background gets one clear row on top. vtracer decides whether
 /// to key by sampling a few rows, the first among them, so that row makes keying certain; the
 /// keyed pixels are then discarded and never become a path or take a slot of the colour cap.
-/// In black-and-white mode there is no keying, so the background is painted white, which that
-/// mode never traces. If that leaves nothing dark enough to trace, the opaque pixels are painted
-/// black, so a light logo on a transparent background still gives its silhouette.
+///
+/// In black-and-white mode the app decides here which pixels are traced and hands vtracer pure
+/// black on white, because vtracer's own threshold ignores alpha and measures darkness by the
+/// mean of the channels. See [`black_and_white`].
 pub fn trace_pixels(image: &RgbaImage, black_and_white: bool) -> (ColorImage, Prepared) {
     let (width, height) = (image.width() as usize, image.height() as usize);
+    if black_and_white {
+        let pixels = self::black_and_white(image.as_raw());
+        return (ColorImage { pixels, width, height }, Prepared { top_padding: 0 });
+    }
     let has_background = image.pixels().any(|pixel| pixel[3] == 0);
     if !has_background {
         let pixels = image.as_raw().clone();
-        return (ColorImage { pixels, width, height }, Prepared { top_padding: 0 });
-    }
-    if black_and_white {
-        // Black-and-white mode traces the pixels darker than vtracer's threshold. A logo with
-        // none (white or yellow on transparency) would come out empty, so its opaque pixels are
-        // traced as one silhouette instead.
-        let is_dark = |pixel: &[u8]| {
-            (u32::from(pixel[0]) + u32::from(pixel[1]) + u32::from(pixel[2])) / 3 < BW_THRESHOLD
-        };
-        let mut pixels = image.as_raw().clone();
-        let silhouette = !pixels.chunks_exact(4).any(|pixel| pixel[3] != 0 && is_dark(pixel));
-        for pixel in pixels.chunks_exact_mut(4) {
-            if pixel[3] == 0 {
-                pixel.copy_from_slice(&WHITE);
-            } else if silhouette {
-                pixel.copy_from_slice(&BLACK);
-            }
-        }
         return (ColorImage { pixels, width, height }, Prepared { top_padding: 0 });
     }
     let mut pixels = Vec::with_capacity((height + 1) * width * 4);
     pixels.resize(width * 4, 0);
     pixels.extend_from_slice(image.as_raw());
     (ColorImage { pixels, width, height: height + 1 }, Prepared { top_padding: 1 })
+}
+
+/// Paints the pixels of an alpha-cut image that black-and-white mode traces black and every
+/// other pixel white.
+///
+/// The dark pixels are traced. On a transparent background, when the light pixels outnumber the
+/// dark ones, the light parts are the logo itself rather than details inside it, so every opaque
+/// pixel is traced instead: a white or yellow logo, or one with a light and a dark part, comes
+/// out as its whole silhouette, and a few dark pixels on an anti-aliased rim change nothing.
+/// Where the dark pixels are at least half, light details enclosed in the logo stay as holes.
+/// A fully opaque image has no silhouette other than the whole canvas, so only its dark pixels
+/// are ever traced.
+fn black_and_white(rgba: &[u8]) -> Vec<u8> {
+    let (mut dark, mut light, mut clear) = (0usize, 0usize, 0usize);
+    for pixel in rgba.chunks_exact(4) {
+        if pixel[3] == 0 {
+            clear += 1;
+        } else if is_dark(pixel) {
+            dark += 1;
+        } else {
+            light += 1;
+        }
+    }
+    let silhouette = clear > 0 && light > dark;
+    let mut pixels = Vec::with_capacity(rgba.len());
+    for pixel in rgba.chunks_exact(4) {
+        let traced = pixel[3] != 0 && (silhouette || is_dark(pixel));
+        pixels.extend_from_slice(if traced { &BLACK } else { &WHITE });
+    }
+    pixels
 }
 
 /// Maps a traced document back onto the original image: removes the padding and stretches the

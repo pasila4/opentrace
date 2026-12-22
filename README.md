@@ -31,7 +31,7 @@ Powered by **Rust**, **vtracer**, and **Tauri v2**.
 **Presets**
 
 - **Canva Logo** (the default): at most five colours, non-overlapping cutout shapes and smooth curves.
-- **Monochrome / Flat Icon:** a single `#000000` fill.
+- **Monochrome / Flat Icon:** a single `#000000` fill. Dark areas are traced, judged by perceived brightness, so a mid blue or red counts as dark. On a transparent background a mostly light logo is traced as the silhouette of everything opaque; in a mostly dark one, light details stay as holes.
 - **Geometric / Straight Edges:** straight polygon edges for angular logos.
 - **High Detail / Illustration:** more colours and finer detail for complex artwork.
 
