@@ -1,5 +1,6 @@
 //! OpenTrace backend: raster logo in, clean editable SVG out.
 
+pub mod background;
 pub mod cleaner;
 pub mod commands;
 pub mod error;

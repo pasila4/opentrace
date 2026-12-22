@@ -39,6 +39,7 @@ beforeEach(() => {
         stats: { traceMs: 5 },
         image: IMAGE,
         downscaled: false,
+        background: { status: 'notRequested' },
       }
     }
     throw new Error(`unexpected command ${command}`)

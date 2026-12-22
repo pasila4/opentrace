@@ -25,12 +25,24 @@ export interface TraceStats {
   traceMs: number
 }
 
+/** What background removal did for a trace. Mirrors `Background` in `src-tauri/src/vectorizer.rs`. */
+export type BackgroundOutcome =
+  /** The settings did not ask for removal. */
+  | { status: 'notRequested' }
+  /** The backdrop was cleared: its colour as `#RRGGBB`, and the tolerance used, asked for or measured. */
+  | { status: 'removed'; color: string; tolerance: number }
+  /** The image has transparency of its own, so it was left as it is. */
+  | { status: 'alreadyTransparent' }
+  /** The border of the image has no dominant colour, so there is no flat backdrop to remove. */
+  | { status: 'notFound' }
+
 export interface TraceResult {
   svg: string
   stats: TraceStats
   image: ImageMeta
   /** True when the image was over 4096 px on its longest side and a reduced copy was traced. */
   downscaled: boolean
+  background: BackgroundOutcome
 }
 
 /**
