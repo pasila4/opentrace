@@ -3,15 +3,17 @@ import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { DropZone } from '@/components/DropZone'
-import { PreviewCanvas } from '@/components/PreviewCanvas'
 import { StatusBar } from '@/components/StatusBar'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Viewport } from '@/components/Viewport'
 import { useFileDrop } from '@/hooks/useFileDrop'
+import { useOriginalImage } from '@/hooks/useOriginalImage'
 import { errorMessage, loadImage, pickImage, traceImage, type TraceResult } from '@/lib/api'
 import { fileName } from '@/lib/files'
 import { CANVA_LOGO_SETTINGS } from '@/lib/settings'
+import { DEFAULT_VIEW_PREFS, type ViewPrefs } from '@/lib/viewPrefs'
 
 interface Traced {
   name: string
@@ -24,6 +26,11 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   // Only the most recent request may change what is on screen.
   const latestRequest = useRef(0)
+  // Names the image on screen. It changes only when a different image is loaded, never on a retrace.
+  const [imageId, setImageId] = useState<number | null>(null)
+  const originalUrl = useOriginalImage(imageId)
+  // View mode and canvas background: the viewport state that outlives an image.
+  const [viewPrefs, setViewPrefs] = useState<ViewPrefs>(DEFAULT_VIEW_PREFS)
 
   const openPath = useCallback(async (path: string) => {
     const request = ++latestRequest.current
@@ -34,6 +41,7 @@ export default function App() {
       const result = await traceImage(CANVA_LOGO_SETTINGS)
       if (request !== latestRequest.current) return
       setTraced({ name: fileName(path), result })
+      setImageId(request)
     } catch (reason) {
       if (request !== latestRequest.current) return
       const message = errorMessage(reason)
@@ -82,9 +90,14 @@ export default function App() {
           {traced === null ? (
             <DropZone hovering={hovering} busy={busy} error={error} onChoose={() => void chooseImage()} />
           ) : (
-            <PreviewCanvas
+            <Viewport
+              key={imageId}
               svg={traced.result.svg}
-              label={`Vector trace of ${traced.name}`}
+              originalUrl={originalUrl}
+              imageSize={traced.result.image}
+              name={traced.name}
+              prefs={viewPrefs}
+              onPrefsChange={setViewPrefs}
               busy={busy}
               hovering={hovering}
             />
