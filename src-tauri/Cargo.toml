@@ -1,0 +1,27 @@
+[package]
+name = "opentrace"
+version = "0.1.0"
+description = "Offline raster-to-SVG logo converter"
+authors = ["OpenTrace contributors"]
+license = "MIT"
+edition = "2024"
+rust-version = "1.92"
+
+[lib]
+name = "opentrace_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# dialog 2.9 and fs 2.8 need rustc 1.94; these minors keep the crate building on 1.92.
+tauri-plugin-dialog = "~2.8"
+tauri-plugin-fs = "~2.7"
+tauri-plugin-clipboard-manager = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+vtracer = "1.0.0"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+roxmltree = "0.21"

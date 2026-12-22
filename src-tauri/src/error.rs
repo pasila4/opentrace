@@ -1,0 +1,49 @@
+//! Errors the backend reports to the user. Every message is written to be shown as-is.
+
+use std::fmt;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum TraceError {
+    /// The file extension is not one of the supported image formats.
+    UnsupportedFormat(String),
+    /// The file could not be read from disk.
+    Unreadable(String),
+    /// The bytes are not a decodable PNG, JPEG or WebP image.
+    Undecodable(String),
+    /// A trace was requested before any image was loaded.
+    NoImage,
+    /// The trace was superseded by a newer request.
+    Cancelled,
+    /// The tracer or the SVG cleaner failed.
+    Trace(String),
+}
+
+impl fmt::Display for TraceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnsupportedFormat(name) => write!(
+                f,
+                "\"{name}\" is not a supported image. OpenTrace opens PNG, JPG, JPEG and WebP files."
+            ),
+            Self::Unreadable(detail) => write!(f, "The file could not be read: {detail}"),
+            Self::Undecodable(detail) => write!(
+                f,
+                "The image could not be decoded. It may be damaged or not really a PNG, JPG or WebP file ({detail})."
+            ),
+            Self::NoImage => write!(f, "No image is loaded. Open an image first."),
+            Self::Cancelled => write!(f, "The trace was cancelled."),
+            Self::Trace(detail) => write!(f, "Tracing failed: {detail}"),
+        }
+    }
+}
+
+impl std::error::Error for TraceError {}
+
+impl From<vtracer::Error> for TraceError {
+    fn from(error: vtracer::Error) -> Self {
+        match error {
+            vtracer::Error::Cancelled => Self::Cancelled,
+            other => Self::Trace(other.to_string()),
+        }
+    }
+}

@@ -1,0 +1,114 @@
+//! The settings object of the trace contract and its mapping onto vtracer's `Config`.
+
+use serde::{Deserialize, Serialize};
+use vtracer::{Clustering, Config, FitMode, Hierarchical};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ColorMode {
+    Color,
+    Bw,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Layering {
+    /// Non-overlapping shapes.
+    Cutout,
+    /// Shapes painted on top of each other.
+    Stacked,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CurveFitting {
+    Spline,
+    Polygon,
+    Pixel,
+}
+
+/// Everything the user can tune about a trace. `Default` is the Canva Logo preset.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TraceSettings {
+    pub color_mode: ColorMode,
+    pub layering: Layering,
+    pub curve_fitting: CurveFitting,
+    /// `None` leaves the palette uncapped; otherwise 2–16.
+    pub max_colors: Option<usize>,
+    /// 0–16: shapes smaller than this many pixels across are dropped.
+    pub filter_speckle: usize,
+    /// 1–8 significant bits per colour channel.
+    pub color_precision: i32,
+    /// 0–255 colour difference between gradient layers.
+    pub layer_difference: i32,
+    /// `None` is off; otherwise a tolerance of 0.5–3 px.
+    pub simplify: Option<f64>,
+    /// 1–8 decimal places in path coordinates.
+    pub path_precision: u32,
+    /// 0–180 degrees.
+    pub corner_threshold: i32,
+    /// 3.5–10.
+    pub segment_length: f64,
+    /// 0–180 degrees.
+    pub splice_threshold: i32,
+}
+
+impl Default for TraceSettings {
+    fn default() -> Self {
+        Self {
+            color_mode: ColorMode::Color,
+            layering: Layering::Cutout,
+            curve_fitting: CurveFitting::Spline,
+            max_colors: Some(5),
+            filter_speckle: 4,
+            color_precision: 6,
+            layer_difference: 16,
+            simplify: None,
+            path_precision: 2,
+            corner_threshold: 60,
+            segment_length: 4.0,
+            splice_threshold: 45,
+        }
+    }
+}
+
+impl TraceSettings {
+    /// Path precision clamped to the supported range.
+    pub fn precision(&self) -> u32 {
+        self.path_precision.clamp(1, 8)
+    }
+
+    /// Maps the settings onto a vtracer `Config`, clamping every value to the range the app offers.
+    ///
+    /// `optimize` is 0 because the vectorizer rounds and cleans the document itself, after any
+    /// coordinate mapping, and so that vtracer never groups fills.
+    pub fn to_config(&self) -> Config {
+        Config {
+            clustering: match self.color_mode {
+                ColorMode::Color => Clustering::ColorCluster,
+                ColorMode::Bw => Clustering::Binary,
+            },
+            hierarchical: match self.layering {
+                Layering::Cutout => Hierarchical::Cutout,
+                Layering::Stacked => Hierarchical::Stacked,
+            },
+            mode: match self.curve_fitting {
+                CurveFitting::Spline => FitMode::Spline,
+                CurveFitting::Polygon => FitMode::Polygon,
+                CurveFitting::Pixel => FitMode::Pixel,
+            },
+            max_colors: self.max_colors.map(|n| n.clamp(2, 16)),
+            filter_speckle: self.filter_speckle.min(16),
+            color_precision: self.color_precision.clamp(1, 8),
+            layer_difference: self.layer_difference.clamp(0, 255),
+            simplify: self.simplify.map(|tolerance| tolerance.clamp(0.5, 3.0)),
+            path_precision: Some(self.precision()),
+            corner_threshold: self.corner_threshold.clamp(0, 180),
+            length_threshold: self.segment_length.clamp(3.5, 10.0),
+            splice_threshold: self.splice_threshold.clamp(0, 180),
+            optimize: 0,
+            ..Config::default()
+        }
+    }
+}
