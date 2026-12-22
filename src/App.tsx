@@ -189,7 +189,9 @@ export default function App() {
         )}
         {traced !== null && <StatusBar name={traced.name} result={traced.result} />}
       </div>
-      <Toaster position="bottom-right" />
+      {/* Bottom left of the viewport, above the export and status bars when they are shown: the one
+          corner of the window with no control in it. The bars are 3rem and 2.25rem high. */}
+      <Toaster position="bottom-left" offset={{ left: '1rem', bottom: traced === null ? '1rem' : '6.25rem' }} />
     </TooltipProvider>
   )
 }
