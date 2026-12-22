@@ -1,5 +1,5 @@
 import { FolderOpen } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ControlPanel } from '@/components/ControlPanel'
@@ -10,6 +10,7 @@ import { StatusBar } from '@/components/StatusBar'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { UpscaleToggle } from '@/components/UpscaleToggle'
 import { Viewport } from '@/components/Viewport'
 import { useFileDrop } from '@/hooks/useFileDrop'
 import { useLiveTrace } from '@/hooks/useLiveTrace'
@@ -19,13 +20,15 @@ import { usePasteImage } from '@/hooks/usePasteImage'
 import { useRememberPreferences, useSavedPreferences } from '@/hooks/usePreferences'
 import { useTraceSettings } from '@/hooks/useTraceSettings'
 import { errorMessage, pickImage } from '@/lib/api'
+import { downscaleNotice } from '@/lib/imageInfo'
 import type { ViewPrefs } from '@/lib/viewPrefs'
 
 export default function App() {
   // The preset, view mode and canvas background of the last launch. Images are never remembered.
   const saved = useSavedPreferences()
   const tuning = useTraceSettings(saved.presetId)
-  const { traced, busy, error, open: openPath, paste, retrace } = useLiveTrace(tuning.settings)
+  const { setSetting } = tuning
+  const { traced, busy, error, open, paste, retrace } = useLiveTrace(tuning.settings)
   // Names the image on screen. It changes only when a newly opened image is traced, never on a retrace.
   const imageId = traced?.imageId ?? null
   const originalUrl = useOriginalImage(imageId)
@@ -46,6 +49,23 @@ export default function App() {
     clearEdits()
   }, [imageId, clearEdits])
 
+  // Says once per newly opened image that it was too large to trace at full size.
+  const noticedImage = useRef<number | null>(null)
+  useEffect(() => {
+    if (traced === null || noticedImage.current === traced.imageId) return
+    noticedImage.current = traced.imageId
+    if (traced.result.downscaled) toast.info(downscaleNotice(traced.result.image))
+  }, [traced])
+
+  // A newly opened image starts with the 2x upscale off, whatever the previous image used.
+  const openPath = useCallback(
+    (path: string) => {
+      setSetting('upscale', false)
+      open(path, { upscale: false })
+    },
+    [open, setSetting],
+  )
+
   const chooseImage = useCallback(async () => {
     try {
       const path = await pickImage()
@@ -56,8 +76,12 @@ export default function App() {
   }, [openPath])
 
   const hovering = useFileDrop(openPath)
-  // Cmd/Ctrl+V loads the clipboard image; a clipboard without one is reported like any failed open.
-  usePasteImage(paste)
+  // Cmd/Ctrl+V loads the clipboard image; a clipboard without one is reported like any failed open
+  // and leaves the open image and its settings alone.
+  const pasteImage = useCallback(async () => {
+    if (await paste({ upscale: false })) setSetting('upscale', false)
+  }, [paste, setSetting])
+  usePasteImage(() => void pasteImage())
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -118,7 +142,15 @@ export default function App() {
             canRetrace={traced !== null}
             onRetrace={retrace}
             onReset={tuning.reset}
-          />
+          >
+            {traced !== null && (
+              <UpscaleToggle
+                checked={tuning.settings.upscale}
+                available={traced.result.image.canUpscale}
+                onCheckedChange={(next) => setSetting('upscale', next)}
+              />
+            )}
+          </ControlPanel>
         </div>
 
         {traced !== null && (

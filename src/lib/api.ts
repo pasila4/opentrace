@@ -10,6 +10,10 @@ export interface ImageMeta {
   height: number
   /** Size of the encoded file in bytes. */
   fileSize: number
+  /** True when any pixel of the original is not fully opaque. */
+  hasTransparency: boolean
+  /** False when the image is over 2048 px on its longest side, too large for the 2x upscale. */
+  canUpscale: boolean
 }
 
 export interface TraceStats {
@@ -25,6 +29,8 @@ export interface TraceResult {
   svg: string
   stats: TraceStats
   image: ImageMeta
+  /** True when the image was over 4096 px on its longest side and a reduced copy was traced. */
+  downscaled: boolean
 }
 
 /**

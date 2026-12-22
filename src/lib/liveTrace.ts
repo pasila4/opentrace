@@ -65,24 +65,36 @@ export class LiveTrace {
 
   /** Loads the image at `path` and traces it straight away. */
   open(path: string, settings: TraceSettings): void {
-    this.load(settings, fileName(path), (imageId) => this.backend.loadImage(path, imageId))
+    void this.load(settings, fileName(path), (imageId) => this.backend.loadImage(path, imageId))
   }
 
-  /** Loads the image on the clipboard and traces it straight away. */
-  paste(settings: TraceSettings): void {
-    this.load(settings, PASTED_IMAGE_NAME, (imageId) => this.backend.pasteImage(imageId))
+  /**
+   * Loads the image on the clipboard and traces it straight away. Resolves to whether there was
+   * an image to load; when there was not, the open image stays as it was.
+   */
+  paste(settings: TraceSettings): Promise<boolean> {
+    return this.load(settings, PASTED_IMAGE_NAME, (imageId) => this.backend.pasteImage(imageId))
   }
 
-  private load(settings: TraceSettings, name: string, start: (imageId: number) => Promise<unknown>): void {
+  private load(
+    settings: TraceSettings,
+    name: string,
+    start: (imageId: number) => Promise<unknown>,
+  ): Promise<boolean> {
     const previous = this.image
     const imageId = ++this.opened
     const loading = start(imageId).then(() => ({ imageId, name }))
     this.image = loading
-    // An image that cannot be loaded leaves the backend holding the image it had before.
-    loading.catch(() => {
-      if (this.image === loading) this.image = previous
-    })
+    const loaded = loading.then(
+      () => true,
+      () => {
+        // An image that cannot be loaded leaves the backend holding the image it had before.
+        if (this.image === loading) this.image = previous
+        return false
+      },
+    )
     void this.run(settings, false)
+    return loaded
   }
 
   /** Traces `settings` once they have stayed unchanged for the debounce delay. */

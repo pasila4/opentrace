@@ -1,5 +1,5 @@
-//! The original image as the comparison viewport shows it: a PNG of exactly the pixels the
-//! tracer works on.
+//! The original image as the comparison viewport shows it: a PNG of exactly the pixels that
+//! were decoded.
 
 mod common;
 

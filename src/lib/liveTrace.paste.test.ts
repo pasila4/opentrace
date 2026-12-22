@@ -44,7 +44,8 @@ function resultWith(colors: number): TraceResult {
   return {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="8" height="8">\n</svg>\n`,
     stats: { bytes: 80, paths: colors, colors, traceMs: 3 },
-    image: { width: 8, height: 8, fileSize: 120 },
+    image: { width: 8, height: 8, fileSize: 120, hasTransparency: false, canUpscale: true },
+    downscaled: false,
   }
 }
 
@@ -147,5 +148,19 @@ describe('LiveTrace paste', () => {
 
     expect(calls).toEqual(['paste as 1'])
     expect(live.getState()).toEqual({ traced: null, busy: false, error: NO_IMAGE })
+  })
+
+  it('tells the caller whether an image was taken from the clipboard', async () => {
+    const { backend, copyText } = fakeBackend()
+    const live = new LiveTrace(backend)
+
+    const withImage = live.paste(CANVA_LOGO_SETTINGS)
+    await settle()
+    copyText()
+    const withText = live.paste(CANVA_LOGO_SETTINGS)
+    await settle()
+
+    await expect(withImage).resolves.toBe(true)
+    await expect(withText).resolves.toBe(false)
   })
 })
