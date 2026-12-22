@@ -32,9 +32,14 @@ export function loadImage(path: string): Promise<ImageMeta> {
   return invoke<ImageMeta>('load_image', { path })
 }
 
+export interface TraceOptions {
+  /** Redo the whole trace instead of reusing work cached from the previous one. */
+  fresh?: boolean
+}
+
 /** Traces the loaded image. Rejects with a message to show the user. */
-export function traceImage(settings: TraceSettings): Promise<TraceResult> {
-  return invoke<TraceResult>('trace', { settings })
+export function traceImage(settings: TraceSettings, options: TraceOptions = {}): Promise<TraceResult> {
+  return invoke<TraceResult>('trace', { settings, fresh: options.fresh ?? false })
 }
 
 /**

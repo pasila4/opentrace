@@ -115,6 +115,11 @@ impl LoadedImage {
         Ok(png)
     }
 
+    /// Drops the cached segmentation so the next trace starts from the pixels again.
+    pub fn forget_segmentation(&mut self) {
+        self.segmentation = None;
+    }
+
     /// Traces the image with `settings`. A tripped `cancel` token ends the trace with
     /// [`TraceError::Cancelled`] and leaves the image usable.
     pub fn trace(
