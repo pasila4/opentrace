@@ -34,3 +34,24 @@ Download the latest release for your OS from the [Releases](../../releases) page
 - [Rust](https://www.rust-lang.org/tools/install) (stable)
 - [Node.js](https://nodejs.org/) (LTS)
 - Tauri v2 OS dependencies (Xcode Command Line Tools on macOS; WebView2 + C++ Build Tools on Windows)
+
+### Run and verify
+
+```sh
+npm install
+npm run tauri dev                 # launch the app with hot reload
+
+npm test                          # frontend unit tests (Vitest)
+npm run build                     # type-check and bundle the frontend
+cd src-tauri && cargo check && cargo test
+```
+
+### App icon
+
+The icon source is `src-tauri/app-icon.svg`. After editing it, regenerate the icon set in `src-tauri/icons/`:
+
+```sh
+npm run tauri icon src-tauri/app-icon.svg
+rm -rf src-tauri/icons/ios src-tauri/icons/android   # mobile icons are not used
+cp src-tauri/app-icon.svg public/favicon.svg          # the mark shown in the app header
+```
