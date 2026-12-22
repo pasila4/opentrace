@@ -332,10 +332,10 @@ describe('the old palette', () => {
 })
 
 describe('the app icon', () => {
-  it('is a vector-blue curve with two white anchor points on a deep-slate rounded square', () => {
+  it('is the OpenTrace logo, a white ring and a vector-blue pen nib, on a deep-slate rounded square', () => {
     expect(appIcon).toMatch(/<rect[^>]*\brx="\d+"[^>]*fill="#0F172A"/)
-    expect(appIcon).toMatch(/<path[^>]*d="M[^"]*C[^"]*"[^>]*stroke="#2563EB"/)
-    expect(appIcon.match(/<circle[^>]*fill="#FFFFFF"/g)).toHaveLength(2)
+    expect(appIcon.match(/<path[^>]*fill="#2563EB"/g)).toHaveLength(1)
+    expect(appIcon.match(/<path[^>]*fill="#FFFFFF"/g)).toHaveLength(1)
     const colors = new Set(appIcon.match(/#[0-9A-Fa-f]{6}\b/g))
     expect([...colors].sort()).toEqual(['#0F172A', '#2563EB', '#FFFFFF'])
   })

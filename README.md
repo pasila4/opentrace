@@ -248,7 +248,7 @@ Linux builds are not produced.
 
 ### App icon
 
-The icon is a vector-blue Bézier curve with two white anchor points on a deep-slate rounded square. Its source is `src-tauri/app-icon.svg`. After editing it, regenerate the icon set in `src-tauri/icons/`:
+The icon is the OpenTrace logo, a white ring with a vector-blue pen nib, on a deep-slate rounded square. The logo itself was traced from a PNG with OpenTrace. Its source is `src-tauri/app-icon.svg`. After editing it, regenerate the icon set in `src-tauri/icons/`:
 
 ```sh
 npm run tauri icon src-tauri/app-icon.svg
