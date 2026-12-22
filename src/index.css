@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * OpenTrace brand palette: pure white, vector blue and deep slate, as a light and a dark theme.
+ *
+ * Every colour in the app comes from the variables below. They are HSL channels, consumed as
+ * hsl(var(--x)) in tailwind.config.ts; the hex each one stands for is in the comment beside it.
+ * `src/lib/brandPalette.test.ts` checks the values and the contrast of the pairs in use.
+ *
+ * Blue follows the 60-30-10 rule. `primary` is the fill of the one main action and of "on"
+ * states; `brand` is blue as text, icon, ring or thin stroke (lighter on dark surfaces, where
+ * vector blue is only about 3.4:1); `selected` is the soft blue of a chosen item. Hover and
+ * resting surfaces (`accent`, `secondary`, `muted`) are neutral slate.
+ */
+@layer base {
+  :root {
+    color-scheme: light;
+
+    /* Surfaces */
+    --background: 0 0% 100%; /* #FFFFFF app background */
+    --canvas: 210 40% 98%; /* #F8FAFC well behind the preview */
+    --card: 0 0% 100%; /* #FFFFFF raised panels */
+    --popover: 0 0% 100%; /* #FFFFFF */
+    --muted: 210 40% 96.1%; /* #F1F5F9 hover, inset, track */
+    --secondary: 210 40% 96.1%; /* #F1F5F9 */
+    --accent: 210 40% 96.1%; /* #F1F5F9 neutral hover surface */
+    --overlay: 228.6 84% 4.9%; /* #020617 scrim behind dialogs, used translucent */
+    --checker-a: 0 0% 100%; /* #FFFFFF transparency grid */
+    --checker-b: 214.3 31.8% 91.4%; /* #E2E8F0 */
+
+    /* Lines */
+    --border: 214.3 31.8% 91.4%; /* #E2E8F0 */
+    --input: 212.7 26.8% 83.9%; /* #CBD5E1 */
+    --control: 215.4 16.3% 46.9%; /* #64748B track of a switch that is off */
+
+    /* Text */
+    --foreground: 222.2 47.4% 11.2%; /* #0F172A */
+    --card-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+    --popover-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+    --accent-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+    --secondary-foreground: 215.3 19.3% 34.5%; /* #475569 secondary text */
+    --muted-foreground: 215.4 16.3% 46.9%; /* #64748B muted text, readout labels */
+
+    /* Blue */
+    --primary: 221.2 83.2% 53.3%; /* #2563EB */
+    --primary-hover: 224.3 76.3% 48%; /* #1D4ED8 */
+    --primary-active: 225.9 70.7% 40.2%; /* #1E40AF */
+    --primary-foreground: 0 0% 100%; /* #FFFFFF */
+    --brand: 221.2 83.2% 53.3%; /* #2563EB accent text, links, thin strokes */
+    --ring: 221.2 83.2% 53.3%; /* #2563EB focus ring */
+    --selected: 213.8 100% 96.9%; /* #EFF6FF */
+    --selected-foreground: 224.3 76.3% 48%; /* #1D4ED8 */
+
+    /*
+     * Status. The base colour is for marks, edges and fills; `-text` is the shade that is readable
+     * as text on the app's surfaces; `-foreground` is text placed on a fill of the base colour.
+     */
+    --success: 142.1 76.2% 36.3%; /* #16A34A */
+    --success-text: 142.4 71.8% 29.2%; /* #15803D */
+    --success-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+    --warning: 32.1 94.6% 43.7%; /* #D97706 */
+    --warning-text: 26 90.5% 37.1%; /* #B45309 */
+    --warning-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+    --destructive: 0 72.2% 50.6%; /* #DC2626 */
+    --destructive-text: 0 72.2% 50.6%; /* #DC2626 */
+    --destructive-foreground: 0 0% 100%; /* #FFFFFF */
+
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    /* Surfaces */
+    --background: 222.2 47.4% 11.2%; /* #0F172A app background */
+    --canvas: 222.9 48.8% 8.4%; /* #0B1120 well behind the preview */
+    --card: 217.2 32.6% 17.5%; /* #1E293B raised panels */
+    --popover: 217.2 32.6% 17.5%; /* #1E293B */
+    --muted: 217.1 30.4% 22%; /* #273449 hover, inset, track */
+    --secondary: 217.1 30.4% 22%; /* #273449 */
+    --accent: 217.1 30.4% 22%; /* #273449 neutral hover surface */
+    --overlay: 228.6 84% 4.9%; /* #020617 */
+    --checker-a: 222.2 47.4% 11.2%; /* #0F172A transparency grid */
+    --checker-b: 217.2 32.6% 17.5%; /* #1E293B */
+
+    /* Lines */
+    --border: 215.3 25% 26.7%; /* #334155 */
+    --input: 215.3 19.3% 34.5%; /* #475569 */
+    --control: 215.4 16.3% 46.9%; /* #64748B */
+
+    /* Text */
+    --foreground: 0 0% 100%; /* #FFFFFF */
+    --card-foreground: 0 0% 100%; /* #FFFFFF */
+    --popover-foreground: 0 0% 100%; /* #FFFFFF */
+    --accent-foreground: 0 0% 100%; /* #FFFFFF */
+    --secondary-foreground: 212.7 26.8% 83.9%; /* #CBD5E1 */
+    --muted-foreground: 215 20.2% 65.1%; /* #94A3B8 */
+
+    /* Blue. Hover darkens instead of lightening: white text on #3B82F6 is only 3.7:1. */
+    --primary: 221.2 83.2% 53.3%; /* #2563EB */
+    --primary-hover: 224.3 76.3% 48%; /* #1D4ED8 */
+    --primary-active: 225.9 70.7% 40.2%; /* #1E40AF */
+    --primary-foreground: 0 0% 100%; /* #FFFFFF */
+    --brand: 213.1 93.9% 67.8%; /* #60A5FA */
+    --ring: 213.1 93.9% 67.8%; /* #60A5FA */
+    --selected: 226.2 57% 21%; /* #172554 */
+    --selected-foreground: 211.7 96.4% 78.4%; /* #93C5FD */
+
+    /* Status */
+    --success: 142.1 70.6% 45.3%; /* #22C55E */
+    --success-text: 142.1 70.6% 45.3%; /* #22C55E */
+    --success-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+    --warning: 37.7 92.1% 50.2%; /* #F59E0B */
+    --warning-text: 37.7 92.1% 50.2%; /* #F59E0B */
+    --warning-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+    --destructive: 0 84.2% 60.2%; /* #EF4444 */
+    --destructive-text: 0 90.6% 70.8%; /* #F87171 */
+    --destructive-foreground: 222.2 47.4% 11.2%; /* #0F172A */
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}

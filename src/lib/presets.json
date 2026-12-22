@@ -1,0 +1,58 @@
+{
+  "canva-logo": {
+    "colorMode": "color",
+    "layering": "cutout",
+    "curveFitting": "spline",
+    "maxColors": 5,
+    "filterSpeckle": 4,
+    "colorPrecision": 6,
+    "layerDifference": 16,
+    "simplify": null,
+    "pathPrecision": 2,
+    "cornerThreshold": 60,
+    "segmentLength": 4,
+    "spliceThreshold": 45
+  },
+  "monochrome": {
+    "colorMode": "bw",
+    "layering": "cutout",
+    "curveFitting": "spline",
+    "maxColors": null,
+    "filterSpeckle": 4,
+    "colorPrecision": 6,
+    "layerDifference": 16,
+    "simplify": null,
+    "pathPrecision": 2,
+    "cornerThreshold": 60,
+    "segmentLength": 4,
+    "spliceThreshold": 45
+  },
+  "geometric": {
+    "colorMode": "color",
+    "layering": "cutout",
+    "curveFitting": "polygon",
+    "maxColors": 5,
+    "filterSpeckle": 6,
+    "colorPrecision": 6,
+    "layerDifference": 16,
+    "simplify": null,
+    "pathPrecision": 2,
+    "cornerThreshold": 60,
+    "segmentLength": 4,
+    "spliceThreshold": 45
+  },
+  "high-detail": {
+    "colorMode": "color",
+    "layering": "stacked",
+    "curveFitting": "spline",
+    "maxColors": null,
+    "filterSpeckle": 2,
+    "colorPrecision": 8,
+    "layerDifference": 8,
+    "simplify": null,
+    "pathPrecision": 2,
+    "cornerThreshold": 60,
+    "segmentLength": 4,
+    "spliceThreshold": 45
+  }
+}
